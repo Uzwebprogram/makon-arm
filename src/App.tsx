@@ -1,0 +1,127 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { ROLE_TITLE, signIn, signOut, type Staff } from './auth';
+import { canSee, NAV, NAV_BY_ID, pathOf } from './nav';
+import { Link, match, useLocation } from './router';
+import { App as AppContext, Icon, initials, useToast } from './ui/kit';
+import { Dashboard } from './pages/Dashboard';
+import { ListingCard, Listings } from './pages/Listings';
+import { Duplicates, Moderation } from './pages/Moderation';
+import { Districts, Pipeline, SourceCard, Sources } from './pages/Data';
+import { ClientCard, Clients, Realtors } from './pages/People';
+import { Radar, RequestCard, Requests } from './pages/Radar';
+import { Content, Support } from './pages/Service';
+import { Audit, Settings, StaffPage } from './pages/System';
+import { Forbidden, NotFound, Placeholder } from './pages/Misc';
+
+type Page = { pattern: string; section: string; crumb?: string; render: (p: Record<string, string>) => ReactNode };
+
+const PAGES: Page[] = [
+  { pattern: '/', section: 'dash', render: () => <Dashboard /> },
+  { pattern: '/listings', section: 'listings', render: () => <Listings /> },
+  { pattern: '/listings/:id', section: 'listings', crumb: 'Карточка объявления', render: p => <ListingCard id={p.id} /> },
+  { pattern: '/moderation', section: 'moderation', render: () => <Moderation /> },
+  { pattern: '/dups', section: 'dups', render: () => <Duplicates /> },
+  { pattern: '/sources', section: 'sources', render: () => <Sources /> },
+  { pattern: '/sources/:id', section: 'sources', crumb: 'Карточка источника', render: p => <SourceCard id={p.id} /> },
+  { pattern: '/pipeline', section: 'pipeline', render: () => <Pipeline /> },
+  { pattern: '/dicts', section: 'dicts', render: () => <Districts /> },
+  { pattern: '/clients', section: 'clients', render: () => <Clients /> },
+  { pattern: '/clients/:id', section: 'clients', crumb: 'Профиль клиента', render: p => <ClientCard id={p.id} /> },
+  { pattern: '/realtors', section: 'realtors', render: () => <Realtors /> },
+  { pattern: '/requests', section: 'requests', render: () => <Requests /> },
+  { pattern: '/requests/:id', section: 'requests', crumb: 'Заявка', render: p => <RequestCard id={p.id} /> },
+  { pattern: '/radar', section: 'radar', render: () => <Radar /> },
+  { pattern: '/support', section: 'support', render: () => <Support /> },
+  { pattern: '/content', section: 'content', render: () => <Content /> },
+  { pattern: '/staff', section: 'staff', render: () => <StaffPage /> },
+  { pattern: '/audit', section: 'audit', render: () => <Audit /> },
+  { pattern: '/settings', section: 'settings', render: () => <Settings /> },
+];
+
+function resolve(path: string): { page?: Page; params: Record<string, string>; section?: string } {
+  for (const page of PAGES) {
+    const params = match(page.pattern, path);
+    if (params) return { page, params, section: page.section };
+  }
+  const id = path.slice(1);
+  if (NAV_BY_ID[id] && !NAV_BY_ID[id].ready) return { params: {}, section: id };
+  return { params: {} };
+}
+
+export function Root() {
+  const [me, setMe] = useState<Staff | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    signIn().then(setMe, (e: unknown) => setFailed(e instanceof Error ? e.message : 'Keycloak недоступен'));
+  }, []);
+  if (failed) return <div className="center"><Icon n="alert" s={28} /><b style={{ color: '#fff' }}>Не удалось войти</b><span>{failed}</span><button className="btn" onClick={() => location.reload()}>Повторить</button></div>;
+  if (!me) return <div className="center"><span>Вход через Keycloak…</span></div>;
+  if (!me.roles.length) return <div className="center"><Icon n="lock" s={28} /><b style={{ color: '#fff' }}>У вашей учётной записи нет роли</b><span>Попросите администратора выдать роль.</span><button className="btn" onClick={signOut}>Выйти</button></div>;
+  return <Shell me={me} />;
+}
+
+function Shell({ me }: { me: Staff }) {
+  const { path } = useLocation();
+  const [toastText, toast] = useToast();
+  const { page, params, section } = resolve(path);
+  const nav = section ? NAV_BY_ID[section] : undefined;
+  const allowed = !section || canSee(me.roles, section);
+
+  useEffect(() => {
+    document.title = (nav ? nav.title + ' · ' : '') + 'Makon · Админ-панель';
+    document.querySelector('.ct')?.scrollTo(0, 0);
+  }, [path, nav]);
+
+  let body: ReactNode;
+  if (!section) body = <NotFound />;
+  else if (!allowed) body = <Forbidden />;
+  else if (!page) body = <Placeholder title={nav!.title} />;
+  else body = page.render(params);
+
+  return (
+    <AppContext.Provider value={{ me, toast }}>
+      <div className="app">
+        <aside className="sb">
+          <div className="sb-logo">
+            <span className="lg">M</span>
+            <div><b>Makon</b><small>Админ-панель</small></div>
+          </div>
+          <nav className="sb-nav">
+            {NAV.map(([group, items]) => {
+              const visible = items.filter(i => canSee(me.roles, i.id));
+              if (!visible.length) return null;
+              return (
+                <div key={group} style={{ display: 'contents' }}>
+                  <div className="sb-g">{group}</div>
+                  {visible.map(i => (
+                    <Link key={i.id} to={pathOf(i.id)} className={'sb-it' + (section === i.id ? ' on' : '')}>
+                      <span className="ib"><Icon n={i.icon} s={15} /></span>
+                      <span className="ellipsis">{i.title}</span>
+                      {!i.ready && <span className="cnt" style={{ background: 'rgba(255,255,255,.12)', color: '#D9CBB5' }}>скоро</span>}
+                    </Link>
+                  ))}
+                </div>
+              );
+            })}
+          </nav>
+          <div className="sb-me">
+            <span className="av b4">{initials(me.name)}</span>
+            <div className="grow"><b>{me.name || me.email}</b><small>{me.roles.map(r => ROLE_TITLE[r]).join(', ')}</small></div>
+            <button className="ic sm" onClick={signOut} title="Выйти" aria-label="Выйти"><Icon n="logout" s={15} /></button>
+          </div>
+        </aside>
+        <main className="main">
+          <div className="tb">
+            <div className="crumb">
+              <Link to="/">Makon</Link>
+              {nav && <><Icon n="right" s={12} />{page?.crumb ? <Link to={pathOf(nav.id)}>{nav.title}</Link> : <b>{nav.title}</b>}</>}
+              {page?.crumb && <><Icon n="right" s={12} /><b>{page.crumb}</b></>}
+            </div>
+          </div>
+          <div className="ct">{body}</div>
+        </main>
+        {toastText && <div className="toast" role="status"><i><Icon n="check" s={13} w={3} /></i>{toastText}</div>}
+      </div>
+    </AppContext.Provider>
+  );
+}

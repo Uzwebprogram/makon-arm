@@ -1,0 +1,220 @@
+import { Fragment, useState } from 'react';
+import { api, patch, post, put, qs, type Page } from '../api';
+import { hasRole, ROLE_TITLE, ROLES, type Role } from '../auth';
+import { CardHead, Dialog, Empty, ErrorBox, Icon, Loaded, PageHead, Pill, Seg, Skeleton, Switch, dt, initials, useAction, useApp, useLoad } from '../ui/kit';
+
+// ---- staff (Keycloak) ------------------------------------------------------------------------------
+type StaffUser = { id: string; email: string; first_name: string; last_name: string; enabled: boolean; roles: Role[]; created_at: string | null; pending_setup: boolean };
+const GRANTABLE = ROLES.filter(r => r !== 'ADMIN');
+const ROLE_SCOPE: Record<Role, string> = {
+  ADMIN: 'Всё, включая сотрудников, аудит и настройки. Выдаётся только в Keycloak.',
+  MODERATOR: 'Объявления, жалобы, повторы, проверка риелторов, заявки.',
+  ANALYST: 'Источники, конвейер, справочники, статистика радара.',
+  MARKETER: 'Клиенты, заявки, радар, контент.',
+  SUPPORT: 'Обращения, клиенты, риелторы, заявки, контент.',
+  FINANCE: 'Монетизация и платежи (после MVP).',
+};
+
+export function StaffPage() {
+  const { me } = useApp();
+  const load = useLoad(() => api<{ items: StaffUser[] }>('/v1/admin/staff'), []);
+  const [form, setForm] = useState<StaffUser | 'new' | null>(null);
+  const [created, setCreated] = useState<{ email: string; temp_password: string } | null>(null);
+  const { run } = useAction();
+  const notConfigured = load.error?.details?.reason === 'not_configured';
+  const COLS = '1.8fr 2fr .9fr .6fr';
+  return (
+    <>
+      <PageHead title="Сотрудники и роли" sub="Учётные записи живут в Keycloak (realm makon-staff). Вход с паролем и одноразовым кодом (TOTP).">
+        <button className="btn bp" disabled={!load.data} onClick={() => setForm('new')}><Icon n="userplus" s={15} />Пригласить</button>
+      </PageHead>
+      {notConfigured ? (
+        <div className="alert"><Icon n="alert" /><div><b>Связь с Keycloak не настроена.</b> Задайте KEYCLOAK_URL и секрет клиента makon-staff-admin для сервиса accounts.</div></div>
+      ) : load.error ? <ErrorBox error={load.error} retry={load.reload} /> : !load.data ? <Skeleton /> : (
+        <div className="card p0 tbl">
+          <div className="th" style={{ gridTemplateColumns: COLS }}><span>Сотрудник</span><span>Роли</span><span>Создан</span><span>Доступ</span></div>
+          {load.data.items.length === 0 && <Empty icon="users" title="Сотрудников нет" />}
+          {load.data.items.map(u => {
+            const name = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.email;
+            return (
+              <div key={u.id} className="tr click" style={{ gridTemplateColumns: COLS }} onClick={() => setForm(u)}>
+                <div className="row" style={{ minWidth: 0 }}><span className={'av' + (u.roles.includes('ADMIN') ? ' dk' : '')}>{initials(name)}</span><div style={{ minWidth: 0 }}><b className="sb6 ellipsis">{name}{u.id === me.id ? ' (вы)' : ''}</b><div className="xs f3 ellipsis">{u.email}{u.pending_setup ? ' · ещё не завершил вход' : ''}</div></div></div>
+                <span className="tg">{u.roles.map(r => <Pill key={r} kind={r === 'ADMIN' ? 'dk' : 'bg'}>{ROLE_TITLE[r]}</Pill>)}</span>
+                <span className="sm muted">{dt(u.created_at, false)}</span>
+                <span onClick={e => e.stopPropagation()}>
+                  <Switch on={u.enabled} label="Доступ" onChange={v => u.id !== me.id && run(() => patch('/v1/admin/staff/' + u.id, { enabled: v }), v ? 'Доступ включён' : 'Доступ отключён').then(ok => ok && load.reload())} />
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className="card">
+        <CardHead title="Что может каждая роль" sub="Сервисы проверяют роль на каждом запросе, меню лишь скрывает недоступное" />
+        <div className="kv2">{ROLES.map(r => <Fragment key={r}><span>{ROLE_TITLE[r]}</span><b style={{ fontWeight: 500 }}>{ROLE_SCOPE[r]}</b></Fragment>)}</div>
+      </div>
+      {form && <StaffForm u={form === 'new' ? null : form} onClose={() => setForm(null)} onDone={res => { setForm(null); if (res) setCreated(res); load.reload(); }} />}
+      {created && (
+        <Dialog title="Сотрудник приглашён" onClose={() => setCreated(null)}>
+          <span className="sm">Передайте данные для первого входа лично. Пароль показывается один раз; при входе Keycloak попросит сменить его и подключить приложение-аутентификатор.</span>
+          <div className="kv2"><span>Логин</span><b className="mono">{created.email}</b><span>Временный пароль</span><b className="mono">{created.temp_password}</b></div>
+          <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={() => navigator.clipboard?.writeText(created.temp_password)}><Icon n="copy" s={15} />Скопировать пароль</button><button className="btn bp" onClick={() => setCreated(null)}>Готово</button></div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function StaffForm({ u, onClose, onDone }: { u: StaffUser | null; onClose: () => void; onDone: (created?: { email: string; temp_password: string }) => void }) {
+  const [f, setF] = useState({ email: u?.email ?? '', first_name: u?.first_name ?? '', last_name: u?.last_name ?? '' });
+  const [roles, setRoles] = useState<Role[]>(u?.roles.filter(r => r !== 'ADMIN') ?? []);
+  const { busy, run } = useAction();
+  const toggle = (r: Role) => setRoles(roles.includes(r) ? roles.filter(x => x !== r) : [...roles, r]);
+  const save = async () => {
+    if (u) {
+      if (await run(() => put(`/v1/admin/staff/${u.id}/roles`, { roles }), 'Роли обновлены')) onDone();
+      return;
+    }
+    let res: { email: string; temp_password: string } | undefined;
+    if (await run(async () => { res = await post('/v1/admin/staff', { ...f, roles }); })) onDone(res);
+  };
+  return (
+    <Dialog title={u ? 'Роли сотрудника' : 'Новый сотрудник'} onClose={onClose} side>
+      {u ? <div className="kv2"><span>Email</span><b>{u.email}</b><span>Имя</span><b>{[u.first_name, u.last_name].join(' ')}</b></div> : (
+        <>
+          <label className="fl">Рабочий email<input className="inp" type="email" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} /></label>
+          <div className="g2">
+            <label className="fl">Имя<input className="inp" value={f.first_name} onChange={e => setF({ ...f, first_name: e.target.value })} /></label>
+            <label className="fl">Фамилия<input className="inp" value={f.last_name} onChange={e => setF({ ...f, last_name: e.target.value })} /></label>
+          </div>
+        </>
+      )}
+      {u?.roles.includes('ADMIN') && <div className="note"><Icon n="shield" s={16} />Роль администратора меняется только в консоли Keycloak.</div>}
+      <div className="col" style={{ gap: 8 }}>
+        {GRANTABLE.map(r => (
+          <button key={r} className={'rc' + (roles.includes(r) ? ' on' : '')} onClick={() => toggle(r)}>
+            <span className={'cb' + (roles.includes(r) ? ' on' : '')}>{roles.includes(r) && <Icon n="check" s={12} w={3} />}</span>
+            <div><b>{ROLE_TITLE[r]}</b><div className="xs muted">{ROLE_SCOPE[r]}</div></div>
+          </button>
+        ))}
+      </div>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn" onClick={onClose}>Отмена</button>
+        <button className="btn bp" disabled={busy || !roles.length || (!u && (!f.email || !f.first_name || !f.last_name))} onClick={save}>{u ? 'Сохранить' : 'Пригласить'}</button>
+      </div>
+    </Dialog>
+  );
+}
+
+// ---- audit -----------------------------------------------------------------------------------------
+type AuditRow = { id: number; actor_id: string; actor_name: string | null; action: string; object_type: string; object_id: string; details: unknown; request_id: string | null; created_at: string; service?: string };
+const SERVICES = ['accounts', 'listings', 'radar', 'operations'] as const;
+const SERVICE_TITLE: Record<string, string> = { accounts: 'Люди и сотрудники', listings: 'Каталог', radar: 'Радар', operations: 'Данные и сервис' };
+
+export function Audit() {
+  const [svc, setSvc] = useState<'' | (typeof SERVICES)[number]>('');
+  const [open, setOpen] = useState<AuditRow | null>(null);
+  const load = useLoad(async () => {
+    const list = svc ? [svc] : SERVICES;
+    const pages = await Promise.all(list.map(s => api<Page<AuditRow>>(`/v1/admin/audit/${s}` + qs({ limit: 100 })).then(p => p.items.map(x => ({ ...x, service: s })))));
+    return pages.flat().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 200);
+  }, [svc]);
+  const COLS = '1fr 1.2fr 1.3fr 1.3fr .9fr';
+  return (
+    <>
+      <PageHead title="Аудит" sub="Каждое действие сотрудника: кто, что и когда. Последние 100 записей каждого сервиса.">
+        <Seg value={svc} onChange={setSvc} options={[['', 'Все'], ...SERVICES.map(s => [s, SERVICE_TITLE[s]] as [typeof s, string])]} />
+      </PageHead>
+      <Loaded load={load}>
+        {rows => rows.length === 0 ? <div className="card"><Empty icon="audit" title="Записей пока нет" /></div> : (
+          <div className="card p0 tbl">
+            <div className="th" style={{ gridTemplateColumns: COLS }}><span>Когда</span><span>Сотрудник</span><span>Действие</span><span>Объект</span><span>Раздел</span></div>
+            {rows.map(r => (
+              <div key={r.service + r.id} className="tr click" style={{ gridTemplateColumns: COLS }} onClick={() => setOpen(r)}>
+                <span className="sm">{dt(r.created_at)}</span>
+                <b className="sb6 ellipsis">{r.actor_name || r.actor_id.slice(0, 8)}</b>
+                <span className="mono">{r.action}</span>
+                <span className="mono ellipsis">{r.object_type}:{r.object_id}</span>
+                <span className="sm muted">{SERVICE_TITLE[r.service ?? ''] ?? r.service}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Loaded>
+      {open && (
+        <Dialog title={open.action} onClose={() => setOpen(null)}>
+          <div className="kv2">
+            <span>Когда</span><b>{dt(open.created_at)}</b>
+            <span>Сотрудник</span><b>{open.actor_name ?? '—'}</b>
+            <span>ID сотрудника</span><b className="mono">{open.actor_id}</b>
+            <span>Объект</span><b className="mono">{open.object_type}:{open.object_id}</b>
+            <span>request_id</span><b className="mono">{open.request_id ?? '—'}</b>
+          </div>
+          <div className="post json">{JSON.stringify(open.details, null, 2)}</div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+// ---- settings --------------------------------------------------------------------------------------
+type Setting = { key: string; value: Record<string, number | number[]>; updated_by: string | null; updated_at: string };
+const SETTING_TITLE: Record<string, [string, string]> = {
+  market: ['Рыночная оценка', 'Пороги «ниже рынка» и выборка для медианы'],
+  quota: ['Квоты предложений', 'Сколько предложений в день заявка получает от каждого типа отправителя'],
+  radar: ['Радар', 'Лимит активных заявок и часы дайджеста (Ташкент)'],
+  privacy: ['Приватность', 'Сколько дней хранить телефоны из постов'],
+};
+const FIELD_TITLE: Record<string, string> = {
+  good_pct: 'Хорошая цена: ниже рынка на, %', warn_pct: 'Подозрительно: ниже рынка на, %', min_sample: 'Минимум объявлений для медианы', radius_km: 'Радиус, км',
+  owner: 'Хозяин', realtor_paid: 'Риелтор, платный тариф', realtor_free: 'Риелтор, бесплатный тариф',
+  max_active_requests: 'Активных заявок на пользователя', digest_hours: 'Часы дайджеста', phone_retention_days: 'Хранить телефоны, дней',
+};
+
+export function Settings() {
+  const { me } = useApp();
+  const load = useLoad(() => api<{ items: Setting[] }>('/v1/admin/settings'), []);
+  const admin = hasRole(me, []);
+  return (
+    <>
+      <PageHead title="Настройки" sub={admin ? 'Изменения применяются сервисами в течение минуты и попадают в аудит' : 'Только просмотр. Менять настройки может администратор.'} />
+      <Loaded load={load}>
+        {({ items }) => <div className="g2">{items.map(s => <SettingCard key={s.key} s={s} editable={admin} onSaved={load.reload} />)}</div>}
+      </Loaded>
+    </>
+  );
+}
+
+function SettingCard({ s, editable, onSaved }: { s: Setting; editable: boolean; onSaved: () => void }) {
+  const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(s.value).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)])));
+  const { busy, run } = useAction();
+  const parsed: Record<string, number | number[]> = {};
+  let valid = true;
+  for (const [k, raw] of Object.entries(draft)) {
+    if (Array.isArray(s.value[k])) {
+      const list = raw.split(',').map(x => Number(x.trim())).filter(x => !Number.isNaN(x));
+      parsed[k] = list;
+    } else {
+      const n = Number(raw);
+      if (raw.trim() === '' || Number.isNaN(n) || n < 0) valid = false;
+      parsed[k] = n;
+    }
+  }
+  const dirty = JSON.stringify(parsed) !== JSON.stringify(s.value);
+  const [title, sub] = SETTING_TITLE[s.key] ?? [s.key, ''];
+  return (
+    <div className="card col">
+      <CardHead title={title} sub={sub} />
+      {Object.keys(s.value).map(k => (
+        <label key={k} className="row between sm" style={{ gap: 16 }}>
+          <span>{FIELD_TITLE[k] ?? k}</span>
+          <input className="inp s" style={{ width: 140, textAlign: 'right' }} disabled={!editable} value={draft[k]} onChange={e => setDraft({ ...draft, [k]: e.target.value })} />
+        </label>
+      ))}
+      <div className="row between">
+        <span className="xs f3">{s.updated_by ? `Изменил: ${s.updated_by}, ${dt(s.updated_at)}` : 'Значения по умолчанию'}</span>
+        {editable && <button className="btn bp s" disabled={busy || !dirty || !valid} onClick={() => run(() => put('/v1/admin/settings/' + s.key, { value: parsed }), 'Настройки сохранены').then(ok => ok && onSaved())}>Сохранить</button>}
+      </div>
+    </div>
+  );
+}
