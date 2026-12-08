@@ -24,7 +24,10 @@ export async function signIn(): Promise<Staff> {
     const roles = DEV_ROLES.split(',').map(s => s.trim()).filter((r): r is Role => (ROLES as readonly string[]).includes(r));
     return { id: '00000000-0000-7000-8000-000000000000', name: 'Dev Staff', email: 'dev@localhost', roles };
   }
-  kc = new Keycloak({ url: env.VITE_KEYCLOAK_URL, realm: env.VITE_KEYCLOAK_REALM ?? 'makon-staff', clientId: env.VITE_KEYCLOAK_CLIENT_ID ?? 'makon-admin' });
+  // Without a Keycloak URL keycloak-js builds relative "undefined/..." URLs and redirects in a loop.
+  const url = (env.VITE_KEYCLOAK_URL as string | undefined)?.trim();
+  if (!url || !/^https?:\/\//.test(url)) throw new Error('Вход не настроен: не задан адрес Keycloak (VITE_KEYCLOAK_URL).');
+  kc = new Keycloak({ url, realm: env.VITE_KEYCLOAK_REALM ?? 'makon-staff', clientId: env.VITE_KEYCLOAK_CLIENT_ID ?? 'makon-admin' });
   await kc.init({ onLoad: 'login-required', pkceMethod: 'S256', checkLoginIframe: false, locale: 'ru' } as Parameters<Keycloak['init']>[0]);
   const t = (kc.tokenParsed ?? {}) as Record<string, any>;
   const roles = ((t.realm_access?.roles ?? []) as string[]).filter((r): r is Role => (ROLES as readonly string[]).includes(r));
