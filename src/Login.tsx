@@ -2,47 +2,81 @@ import { useState, type FormEvent } from 'react';
 import { LoginError, signIn, type Staff } from './auth';
 import { Icon } from './ui/kit';
 
-/** Our own sign-in page: credentials go to Keycloak in the background, the user stays here. */
+/** Sign-in page from the approved admin prototype. Credentials go to Keycloak in the background. */
 export function Login({ onDone, notice }: { onDone: (s: Staff) => void; notice?: string | null }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [otp, setOtp] = useState('');
+  const [show, setShow] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(notice ?? null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!username.trim() || !password) { setError('Введите логин и пароль.'); return; }
+    if (!username.trim() || !password) { setError('Введите email и пароль.'); return; }
     setBusy(true);
     setError(null);
     try {
-      onDone(await signIn(username, password, otp));
+      onDone(await signIn(username, password, remember));
     } catch (err) {
       setError(err instanceof LoginError ? err.message : 'Не удалось войти. Попробуйте ещё раз.');
       setPassword('');
-      setOtp('');
     } finally {
       setBusy(false);
     }
   }
 
+  const bad = error && !notice ? 'bad' : '';
   return (
-    <div className="app login">
-      <form className="login-card card" onSubmit={submit} noValidate>
-        <div className="login-logo"><span className="lg">M</span><div><b>Makon</b><small>Админ-панель</small></div></div>
-        <h1>Вход для сотрудников</h1>
-        <label className="login-f"><span>Логин или e-mail</span>
-          <input className="inp" autoComplete="username" autoFocus value={username} onChange={e => setUsername(e.target.value)} disabled={busy} />
-        </label>
-        <label className="login-f"><span>Пароль</span>
-          <input className="inp" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} disabled={busy} />
-        </label>
-        <label className="login-f"><span>Код 2FA <i>если включён</i></span>
-          <input className="inp" inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="000000" value={otp} onChange={e => setOtp(e.target.value.replace(/[^\d ]/g, ''))} disabled={busy} />
-        </label>
-        {error && <div className="login-err" role="alert"><Icon n="alert" s={16} />{error}</div>}
-        <button className="btn bp login-btn" type="submit" disabled={busy}>{busy ? 'Входим…' : 'Войти'}</button>
-      </form>
+    <div className="login">
+      <div className="lg-brand">
+        <span className="ring" />
+        <div className="row" style={{ gap: 12 }}>
+          <span className="lg-mark">M</span>
+          <div><b style={{ fontSize: 18 }}>Makon</b><div style={{ fontSize: 13, color: '#B9B0A3' }}>Панель управления</div></div>
+        </div>
+        <div className="col" style={{ gap: 18, maxWidth: 520 }}>
+          <h2>Все квартиры Ташкента в одном месте — и под контролем</h2>
+          <p>Источники, модерация, заявки клиентов, маркетинг и аналитика. Доступ к разделам зависит от вашей роли.</p>
+          <div className="lg-tiles">
+            {[['Объявления', 'модерация и дубли'], ['Источники', 'Telegram-каналы'], ['Клиенты', 'заявки и Радар']].map(([a, b]) => (
+              <div key={a}><b>{a}</b><div>{b}</div></div>
+            ))}
+          </div>
+        </div>
+        <div style={{ fontSize: 12, color: '#8A8378' }}>© 2026 Makon · рабочее название</div>
+      </div>
+      <div className="lg-side">
+        <form className="col lg-form" onSubmit={submit} noValidate>
+          <div className="lg-mob row" style={{ gap: 12 }}><span className="lg-mark dk">M</span><b style={{ fontSize: 18 }}>Makon</b></div>
+          <div>
+            <h1>Вход для сотрудников</h1>
+            <p className="muted" style={{ marginTop: 6 }}>Используйте рабочую учётную запись</p>
+          </div>
+          {error && <div className="alert" role="alert"><Icon n="alert" s={18} /><span>{error}</span></div>}
+          <label className="fl">Email
+            <span className={`inp ${bad}`}><Icon n="mail" s={15} />
+              <input className="lg-in" autoComplete="username" autoFocus placeholder="name@makon.uz" value={username} onChange={e => setUsername(e.target.value)} disabled={busy} />
+            </span>
+          </label>
+          <label className="fl">Пароль
+            <span className={`inp ${bad}`}><Icon n="lock" s={15} />
+              <input className="lg-in" type={show ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••••" value={password} onChange={e => setPassword(e.target.value)} disabled={busy} />
+              <button type="button" className="lg-eye" aria-label={show ? 'Скрыть пароль' : 'Показать пароль'} onClick={() => setShow(v => !v)}><Icon n={show ? 'eyeoff' : 'eye'} s={15} /></button>
+            </span>
+          </label>
+          <div className="row between sm">
+            <button type="button" className="row" style={{ gap: 8 }} onClick={() => setRemember(v => !v)} aria-pressed={remember}>
+              <span className={`cb ${remember ? 'on' : ''}`}>{remember && <Icon n="check" s={12} w={3} />}</span>Запомнить устройство
+            </button>
+            <button type="button" style={{ color: '#141414', fontWeight: 600 }} onClick={() => setForgot(v => !v)}>Забыли пароль?</button>
+          </div>
+          {forgot && <div className="note"><Icon n="info" s={16} />Пароль сбрасывает администратор в разделе «Сотрудники и роли». Напишите ему.</div>}
+          <button className="btn bp" style={{ minHeight: 46 }} type="submit" disabled={busy}>{busy ? 'Входим…' : 'Войти'}</button>
+          <div className="note"><Icon n="shield" s={16} />Вход защищён: после 5 неверных попыток аккаунт временно блокируется.</div>
+        </form>
+      </div>
     </div>
   );
 }

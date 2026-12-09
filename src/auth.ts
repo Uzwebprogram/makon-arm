@@ -12,7 +12,7 @@ export type Staff = { id: string; name: string; email: string; roles: Role[] };
  * Sign-in happens on our own login page: the form sends the credentials straight to the
  * Keycloak token endpoint (direct access grant of the public client makon-admin), so the
  * user never leaves the admin panel. Keycloak still owns passwords, roles, brute-force
- * lockout and the optional TOTP second factor.
+ * lockout. A second factor (TOTP) is switched off for now.
  */
 const env = import.meta.env;
 const DEV_ROLES = (env.VITE_DEV_STAFF_ROLES as string | undefined)?.trim();
@@ -26,6 +26,8 @@ type Tokens = { access: string; refresh: string; accessExp: number };
 let tokens: Tokens | null = null;
 let refreshing: Promise<string | null> | null = null;
 let onExpired: (() => void) | null = null;
+let remember = false;
+const store = () => (remember ? localStorage : sessionStorage);
 
 export class LoginError extends Error {
   constructor(message: string, readonly kind: 'credentials' | 'setup' | 'locked' | 'network' | 'config' = 'credentials') { super(message); }
@@ -66,11 +68,11 @@ async function tokenRequest(body: Record<string, string>): Promise<Tokens> {
     if (/not fully set up/i.test(d)) throw new LoginError('Учётная запись ещё не настроена. Обратитесь к администратору.', 'setup');
     if (/disabled|temporarily/i.test(d)) throw new LoginError('Вход временно заблокирован после неудачных попыток. Подождите несколько минут.', 'locked');
     if (res.status >= 500) throw new LoginError('Сервер входа недоступен. Попробуйте позже.', 'network');
-    throw new LoginError('Неверный логин, пароль или код.', 'credentials');
+    throw new LoginError('Неверный email или пароль.', 'credentials');
   }
   const t: Tokens = { access: data.access_token, refresh: data.refresh_token, accessExp: Date.now() + Number(data.expires_in ?? 60) * 1000 };
   tokens = t;
-  sessionStorage.setItem(STORE, t.refresh);
+  store().setItem(STORE, t.refresh);
   return t;
 }
 
@@ -84,22 +86,23 @@ function devStaff(): Staff | null {
 export async function restore(): Promise<Staff | null> {
   const dev = devStaff();
   if (dev) return dev;
-  const rt = sessionStorage.getItem(STORE);
+  remember = localStorage.getItem(STORE) !== null;
+  const rt = store().getItem(STORE);
   if (!rt) return null;
   try {
     return staffOf((await tokenRequest({ grant_type: 'refresh_token', refresh_token: rt })).access);
   } catch (e) {
     if (e instanceof LoginError && e.kind === 'network') throw e;
-    sessionStorage.removeItem(STORE);
+    clearSession();
     return null;
   }
 }
 
-/** Signs in with e-mail/login, password and (when 2FA is enabled for the account) a TOTP code. */
-export async function signIn(username: string, password: string, otp?: string): Promise<Staff> {
-  const body: Record<string, string> = { grant_type: 'password', username: username.trim(), password, scope: 'openid' };
-  if (otp?.trim()) body.totp = otp.replace(/\s+/g, '');
-  return staffOf((await tokenRequest(body)).access);
+/** Signs in with e-mail and password; "remember" keeps the session across browser restarts. */
+export async function signIn(username: string, password: string, rememberDevice = false): Promise<Staff> {
+  clearSession();
+  remember = rememberDevice;
+  return staffOf((await tokenRequest({ grant_type: 'password', username: username.trim(), password, scope: 'openid' })).access);
 }
 
 /** Called when the session can no longer be refreshed (the UI goes back to the login page). */
@@ -119,6 +122,7 @@ export async function accessToken(): Promise<string | null> {
 function clearSession(): void {
   tokens = null;
   sessionStorage.removeItem(STORE);
+  localStorage.removeItem(STORE);
 }
 
 export function signOut(): void {

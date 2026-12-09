@@ -183,14 +183,24 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:var(--b3)}
 .center{display:flex;align-items:center;justify-content:center;height:100vh;color:#D9CBB5;gap:12px;flex-direction:column;font-family:var(--f)}
 @media (max-width:1100px){.g4,.g5{grid-template-columns:repeat(2,1fr)}.g21,.g12,.g31,.g3{grid-template-columns:1fr}.srch{display:none}}
-/* own login page (credentials go to Keycloak in the background) */
-.app.login{align-items:center;justify-content:center;padding:20px;overflow:auto}
-.login-card{width:100%;max-width:400px;display:flex;flex-direction:column;gap:14px;padding:28px 28px 26px}
-.login-logo{display:flex;align-items:center;gap:10px}
-.login-logo .lg{width:40px;height:40px;border-radius:13px;background:#141414;color:#F4EFE6;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px}
-.login-logo b{display:block;font-size:16px}.login-logo small{font-size:12px;color:var(--fg3)}
-.login-card h1{font-size:22px;font-weight:700;letter-spacing:-.01em;margin:6px 0 2px}
-.login-f{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--fg2)}
-.login-f i{font-style:normal;font-weight:400;color:var(--fg3);margin-left:4px}
-.login-err{display:flex;gap:8px;align-items:flex-start;background:var(--b1);border:1px solid var(--line2);border-radius:var(--r);padding:10px 12px;font-size:13px;line-height:1.4}
-.login-btn{min-height:44px;font-size:14px;margin-top:4px}
+/* login page (approved prototype). Credentials go to Keycloak in the background. */
+.login{--bg:#F4EFE6;--card:#FFFFFF;--fg:#141414;--fg2:#5E574E;--fg3:#8A8378;--line:#ECE4D6;--line2:#DACDB9;--b1:#F6F1E8;--b2:#EFE7DA;--r:12px;
+  min-height:100vh;min-height:100dvh;display:flex;background:#F4EFE6;color:#141414;font-size:14px;text-align:left}
+.lg-brand{width:50%;max-width:720px;background:linear-gradient(160deg,#2B2824,#141414);color:#fff;padding:48px 56px;display:flex;flex-direction:column;justify-content:space-between;gap:32px;border-radius:0 32px 32px 0;position:relative;overflow:hidden}
+.lg-brand .ring{position:absolute;right:-90px;top:-110px;width:360px;height:360px;border-radius:50%;border:56px solid rgba(244,239,230,.06)}
+.lg-brand h2{font-size:40px;line-height:1.1;letter-spacing:-.02em}
+.lg-brand p{color:#D9CBB5;font-size:15px;line-height:1.55}
+.lg-mark{width:46px;height:46px;border-radius:14px;background:#F4EFE6;color:#141414;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;flex:none}
+.lg-mark.dk{background:#141414;color:#F4EFE6}
+.lg-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lg-tiles>div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px}
+.lg-tiles b{font-size:17px}.lg-tiles div div{font-size:12px;color:#B9B0A3;margin-top:2px}
+.lg-side{flex:1;display:flex;align-items:center;justify-content:center;padding:32px 20px}
+.lg-form{width:100%;max-width:400px;gap:18px}
+.lg-form h1{font-size:28px;letter-spacing:-.02em}
+.lg-in{flex:1;min-width:0;border:0;outline:0;background:none;height:100%;font-size:13.5px}
+.lg-in::placeholder{color:var(--fg3)}
+.inp:focus-within{border-color:#141414;box-shadow:0 0 0 3px var(--b2)}
+.lg-eye{display:flex;color:var(--fg3)}.lg-eye:hover{color:#141414}
+.lg-mob{display:none}
+@media (max-width:900px){.lg-brand{display:none}.lg-mob{display:flex}}

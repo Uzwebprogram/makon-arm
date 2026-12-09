@@ -25,7 +25,7 @@ export function StaffPage() {
   const COLS = '1.8fr 2fr .9fr .6fr';
   return (
     <>
-      <PageHead title="Сотрудники и роли" sub="Учётные записи живут в Keycloak (realm makon-staff). Вход на странице админ-панели: логин и пароль, код 2FA (TOTP) по желанию.">
+      <PageHead title="Сотрудники и роли" sub="Учётные записи живут в Keycloak (realm makon-staff). Вход на странице админ-панели по email и паролю.">
         <button className="btn bp" disabled={!load.data} onClick={() => setForm('new')}><Icon n="userplus" s={15} />Пригласить</button>
       </PageHead>
       {notConfigured ? (
