@@ -60,7 +60,7 @@ export function Moderation() {
                 ) : <Pill kind="mu">{r.status === 'accepted' ? 'Принята' : 'Отклонена'}</Pill>}
               </div>
             ))}
-            <div className="card p0"><Pager next={data.next_cursor} isFirst={!cursor} onNext={() => setCursor(data.next_cursor)} onFirst={() => setCursor(null)} /></div>
+            <div className="card p0"><Pager data={data} onCursor={setCursor} /></div>
           </div>
         )}
       </Loaded>
@@ -106,7 +106,7 @@ export function Duplicates() {
                 <div className="g2">{[p.a, p.b].map((s, i) => <SideCard key={s.id} s={s} older={i === 0} />)}</div>
               </div>
             ))}
-            <div className="card p0"><Pager next={data.next_cursor} isFirst={!cursor} onNext={() => setCursor(data.next_cursor)} onFirst={() => setCursor(null)} /></div>
+            <div className="card p0"><Pager data={data} onCursor={setCursor} /></div>
           </div>
         )}
       </Loaded>

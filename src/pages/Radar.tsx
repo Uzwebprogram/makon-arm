@@ -49,7 +49,7 @@ export function Requests() {
                 <span className="sm muted">{dt(r.created_at, false)}</span>
               </div>
             ))}
-            <Pager next={data.next_cursor} isFirst={!cursor} onNext={() => setCursor(data.next_cursor)} onFirst={() => setCursor(null)} />
+            <Pager data={data} onCursor={setCursor} />
           </div>
         )}
       </Loaded>

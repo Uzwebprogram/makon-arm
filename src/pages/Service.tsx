@@ -32,7 +32,7 @@ export function Support() {
                   </div>
                 </div>
               ))}
-              <Pager next={data.next_cursor} isFirst={!cursor} onNext={() => setCursor(data.next_cursor)} onFirst={() => setCursor(null)} />
+              <Pager data={data} onCursor={setCursor} />
             </div>
           )}
         </Loaded>

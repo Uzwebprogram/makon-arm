@@ -76,7 +76,7 @@ export function Listings() {
                 <span className="sm muted">{dt(x.first_seen_at)}</span>
               </div>
             ))}
-            <Pager next={data.next_cursor} isFirst={!cursor} onNext={() => setCursor(data.next_cursor)} onFirst={() => setCursor(null)} />
+            <Pager data={data} onCursor={setCursor} />
           </div>
         )}
       </Loaded>
@@ -85,7 +85,7 @@ export function Listings() {
 }
 
 type Detail = Row & {
-  description: string; deal: string; district_id: number; commission_pct: number | null; contact_phone: string | null; market_price_usd: number | null; market_sample: number | null;
+  description: string; deal: string; district_id: number; commission_pct: number | null; contact_phone: string | null; agent_id: number | null; agent_name: string | null; agent_phone: string | null; market_price_usd: number | null; market_sample: number | null;
   market_label: string | null; last_seen_at: string; favorites: number; contacts: number;
   posts: { id: number; channel: string; message_id: number; posted_at: string; price_usd: number | null; text: string; url?: string | null; source?: string }[];
   reports: { id: number; kind: string; comment: string | null; status: string; created_at: string }[];
@@ -145,7 +145,8 @@ export function ListingCard({ id }: { id: string }) {
                   <span>Кто сдаёт</span><b>{OWNER_KIND[x.owner_kind] ?? x.owner_kind}</b>
                   <span>Комиссия</span><b>{x.commission_pct === null ? '—' : x.commission_pct + '%'}</b>
                   <span>Этаж</span><b>{x.floor ?? '—'} / {x.floors ?? '—'}</b>
-                  <span>Телефон</span><b className="mono">{x.contact_phone ?? 'скрыт'}</b>
+                  <span>Телефон в объявлении</span><b className="mono">{x.contact_phone ?? 'скрыт'}</b>
+                  {x.owner_kind === 'realtor' && <><span>Наш риелтор</span><b>{x.agent_name ? <Link to="/agents">{x.agent_name} · <span className="mono">{x.agent_phone}</span></Link> : 'не назначен'}</b></>}
                   <span>Впервые</span><b>{dt(x.first_seen_at)}</b>
                   <span>Последний пост</span><b>{dt(x.last_seen_at)}</b>
                   <span>Просмотры</span><b>{num(x.views)}</b>

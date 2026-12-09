@@ -43,7 +43,7 @@ export function Clients() {
                 <span><Pill kind={a.status === 'active' ? 'bg' : 'dk'} dot>{a.status === 'active' ? 'Активен' : 'Заблокирован'}</Pill></span>
               </div>
             ))}
-            <Pager next={data.next_cursor} isFirst={!cursor} onNext={() => setCursor(data.next_cursor)} onFirst={() => setCursor(null)} />
+            <Pager data={data} onCursor={setCursor} />
           </div>
         )}
       </Loaded>
@@ -139,7 +139,7 @@ export function Realtors() {
                 <span>{r.verification === 'pending' ? <button className="btn s bp" onClick={() => setDecide(r)}>Решить</button> : <Pill kind={VERIF[r.verification]?.[0] ?? 'mu'}>{VERIF[r.verification]?.[1]}</Pill>}</span>
               </div>
             ))}
-            <Pager next={data.next_cursor} isFirst={!cursor} onNext={() => setCursor(data.next_cursor)} onFirst={() => setCursor(null)} />
+            <Pager data={data} onCursor={setCursor} />
           </div>
         )}
       </Loaded>

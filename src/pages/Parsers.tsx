@@ -219,7 +219,7 @@ export function Parsers() {
         {data => (
           <>
             <RunsTable runs={data.items} withSite />
-            <div className="card p0"><Pager next={data.next_cursor} isFirst={!cursor} onNext={() => setCursor(data.next_cursor)} onFirst={() => setCursor(null)} /></div>
+            <div className="card p0"><Pager data={data} onCursor={setCursor} /></div>
           </>
         )}
       </Loaded>
@@ -336,7 +336,7 @@ export function ParserRun({ id }: { id: string }) {
                 ))}
               </div>
             )}
-            <div className="card p0"><Pager next={r.items.next_cursor} isFirst={!cursor} onNext={() => setCursor(r.items.next_cursor)} onFirst={() => setCursor(null)} /></div>
+            <div className="card p0"><Pager data={r.items} onCursor={setCursor} /></div>
           </>
         );
       }}
