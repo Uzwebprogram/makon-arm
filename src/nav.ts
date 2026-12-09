@@ -15,7 +15,7 @@ export const NAV: [string, NavItem[]][] = [
     { id: 'listings', title: 'Объявления', icon: 'home', ready: true, roles: [M, S] },
     { id: 'moderation', title: 'Модерация', icon: 'flag', ready: true, roles: [M] },
     { id: 'dups', title: 'Повторы', icon: 'copy', ready: true, roles: [M] },
-    { id: 'complexes', title: 'Новостройки и ЖК', icon: 'building', ready: false, roles: [M, A] },
+    { id: 'complexes', title: 'Новостройки и ЖК', icon: 'building', ready: true, roles: [M, A] },
   ]],
   ['Данные', [
     { id: 'sources', title: 'Источники', icon: 'rss', ready: true, roles: [A] },
