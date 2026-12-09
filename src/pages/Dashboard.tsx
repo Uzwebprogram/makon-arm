@@ -1,3 +1,4 @@
+import { Bars } from '../ui/charts';
 import { api } from '../api';
 import { hasRole } from '../auth';
 import { Link } from '../router';
@@ -59,8 +60,8 @@ function Body({ l, a, r }: { l?: ListingStats; a?: AccountStats; r?: RadarStats 
 
       <div className="g21">
         <div className="card">
-          <CardHead title="Новые объявления за 30 дней" sub="чёрный: карточки · бежевый: посты из каналов" />
-          {l ? <Bars rows={l.daily.map(d => [d.listings, d.posts])} labels={l.daily.map(d => d.day.slice(5))} /> : <span className="muted sm">Нет данных</span>}
+          <CardHead title="Новые объявления за 30 дней" sub="карточки объявлений и посты из каналов по дням" />
+          {l ? <Bars data={l.daily.map(d => ({ day: d.day.slice(5), listings: d.listings, posts: d.posts }))} x="day" series={[{ key: 'listings', name: 'Карточки' }, { key: 'posts', name: 'Посты из каналов' }]} /> : <span className="muted sm">Нет данных</span>}
         </div>
         <div className="card">
           <CardHead title="Кто публикует" sub="активные объявления" />
@@ -131,19 +132,3 @@ function Share({ label, n, of, tan }: { label: string; n: number; of: number; ta
   );
 }
 
-function Bars({ rows, labels }: { rows: [number, number][]; labels: string[] }) {
-  const max = Math.max(1, ...rows.flat());
-  return (
-    <div className="col" style={{ gap: 6 }}>
-      <div className="bars">
-        {rows.map(([a, b], i) => (
-          <div key={i} style={{ flex: 1, display: 'flex', gap: 1, alignItems: 'flex-end', height: '100%' }} title={`${labels[i]}: ${a} карточек, ${b} постов`}>
-            <i style={{ height: (a / max) * 100 + '%' }} />
-            <i className="t" style={{ height: (b / max) * 100 + '%' }} />
-          </div>
-        ))}
-      </div>
-      <div className="row between xs f3"><span>{labels[0]}</span><span>{labels[Math.floor(labels.length / 2)]}</span><span>{labels[labels.length - 1]}</span></div>
-    </div>
-  );
-}
