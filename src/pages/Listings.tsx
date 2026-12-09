@@ -27,7 +27,7 @@ export function Delta({ pct }: { pct: number | null }) {
 export function Listings() {
   const { query } = useLocation();
   const districts = useDistricts();
-  const f = { q: query.get('q') ?? '', status: query.get('status') ?? '', district_id: query.get('district_id') ?? '', owner_kind: query.get('owner_kind') ?? '', rooms: query.get('rooms') ?? '', suspicious: query.get('suspicious') ?? '' };
+  const f = { q: query.get('q') ?? '', status: query.get('status') ?? '', district_id: query.get('district_id') ?? '', owner_kind: query.get('owner_kind') ?? '', rooms: query.get('rooms') ?? '', suspicious: query.get('suspicious') ?? '', source: query.get('source') ?? '' };
   const [cursor, setCursor] = useState<string | null>(null);
   const [text, setText] = useState(f.q);
   const load = useLoad(() => api<Page<Row>>('/v1/admin/listings' + qs({ ...f, cursor })), [query.toString(), cursor]);
@@ -51,6 +51,9 @@ export function Listings() {
         </select>
         <select className="inp s" style={{ width: 140 }} value={f.owner_kind} onChange={e => change('owner_kind', e.target.value)} aria-label="Кто сдаёт">
           <option value="">Кто сдаёт</option>{Object.entries(OWNER_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select className="inp s" style={{ width: 140 }} value={f.source} onChange={e => change('source', e.target.value)} aria-label="Источник">
+          <option value="">Все источники</option><option value="telegram">Telegram</option><option value="olx">OLX.uz</option><option value="joymee">Joymee.uz</option>
         </select>
         <button className={'chip' + (f.suspicious ? ' on' : '')} onClick={() => change('suspicious', f.suspicious ? '' : '1')}><Icon n="alert" s={14} />Подозрительные</button>
       </div>
@@ -84,7 +87,7 @@ export function Listings() {
 type Detail = Row & {
   description: string; deal: string; district_id: number; commission_pct: number | null; contact_phone: string | null; market_price_usd: number | null; market_sample: number | null;
   market_label: string | null; last_seen_at: string; favorites: number; contacts: number;
-  posts: { id: number; channel: string; message_id: number; posted_at: string; price_usd: number | null; text: string }[];
+  posts: { id: number; channel: string; message_id: number; posted_at: string; price_usd: number | null; text: string; url?: string | null; source?: string }[];
   reports: { id: number; kind: string; comment: string | null; status: string; created_at: string }[];
   duplicates: { id: number; listing_a: number; listing_b: number; score: number; reason: string; status: string }[];
 };
@@ -122,7 +125,7 @@ export function ListingCard({ id }: { id: string }) {
                 <div className="col">
                   {x.posts.map(p => (
                     <div key={p.id} className="col" style={{ gap: 6 }}>
-                      <div className="row sm"><b className="mono">{p.channel}</b><span className="f3">#{p.message_id} · {dt(p.posted_at)}</span><span className="grow" /><b>{usd(p.price_usd)}</b></div>
+                      <div className="row sm"><b className="mono">{p.channel}</b><span className="f3">#{p.message_id} · {dt(p.posted_at)}</span>{p.url && <a className="link sm" href={p.url} target="_blank" rel="noreferrer noopener"><Icon n="link" s={13} /> открыть на сайте</a>}<span className="grow" /><b>{usd(p.price_usd)}</b></div>
                       <div className="post">{p.text}</div>
                     </div>
                   ))}
