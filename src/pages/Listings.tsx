@@ -27,7 +27,7 @@ export function Delta({ pct }: { pct: number | null }) {
 export function Listings() {
   const { query } = useLocation();
   const districts = useDistricts();
-  const f = { q: query.get('q') ?? '', status: query.get('status') ?? '', district_id: query.get('district_id') ?? '', owner_kind: query.get('owner_kind') ?? '', rooms: query.get('rooms') ?? '', suspicious: query.get('suspicious') ?? '', source: query.get('source') ?? '' };
+  const f = { q: query.get('q') ?? '', status: query.get('status') ?? '', district_id: query.get('district_id') ?? '', owner_kind: query.get('owner_kind') ?? '', rooms: query.get('rooms') ?? '', suspicious: query.get('suspicious') ?? '', source: query.get('source') ?? '', moderation: query.get('moderation') ?? '', own: query.get('own') ?? '' };
   const [cursor, setCursor] = useState<string | null>(null);
   const [text, setText] = useState(f.q);
   const load = useLoad(() => api<Page<Row>>('/v1/admin/listings' + qs({ ...f, cursor })), [query.toString(), cursor]);
@@ -55,6 +55,10 @@ export function Listings() {
         <select className="inp s" style={{ width: 140 }} value={f.source} onChange={e => change('source', e.target.value)} aria-label="Источник">
           <option value="">Все источники</option><option value="telegram">Telegram</option><option value="olx">OLX.uz</option><option value="joymee">Joymee.uz</option><option value="johny">Johny.uz</option>
         </select>
+        <select className="inp s" style={{ width: 150 }} value={f.moderation} onChange={e => change('moderation', e.target.value)} aria-label="Модерация">
+          <option value="">Модерация</option><option value="pending">На проверке</option><option value="approved">Одобренные</option><option value="rejected">Отклонённые</option>
+        </select>
+        <button className={'chip' + (f.own ? ' on' : '')} onClick={() => change('own', f.own ? '' : '1')}><Icon n="user" s={14} />Из мини-приложения</button>
         <button className={'chip' + (f.suspicious ? ' on' : '')} onClick={() => change('suspicious', f.suspicious ? '' : '1')}><Icon n="alert" s={14} />Подозрительные</button>
       </div>
       <Loaded load={load}>
