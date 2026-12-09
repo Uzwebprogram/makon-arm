@@ -182,6 +182,11 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
   return <button className={'sw' + (on ? ' on' : '')} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />;
 }
 
+/** A switch with its label shown beside it (form fields). */
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <div className="row" style={{ gap: 10, cursor: 'pointer' }} onClick={() => onChange(!on)}><Switch on={on} onChange={() => {}} label={label} /><span className="sm sb6">{label}</span></div>;
+}
+
 // ---- formatting ----------------------------------------------------------------------------------
 const nf = new Intl.NumberFormat('ru-RU');
 export const num = (n: number | null | undefined) => (n === null || n === undefined ? '—' : nf.format(n));

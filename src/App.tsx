@@ -15,6 +15,8 @@ import { Audit, Settings, StaffPage } from './pages/System';
 import { Forbidden, NotFound, Placeholder } from './pages/Misc';
 import { Complexes } from './pages/Complexes';
 import { AiParse, Analytics, Monitoring, Reports } from './pages/Insights';
+import { AbTests, Campaigns, Collections, Marketing, Promo } from './pages/Growth';
+import { Money, Payments, Plans } from './pages/Money';
 
 type Page = { pattern: string; section: string; crumb?: string; render: (p: Record<string, string>) => ReactNode };
 
@@ -25,6 +27,14 @@ const PAGES: Page[] = [
   { pattern: '/monitor', section: 'monitor', render: () => <Monitoring /> },
   { pattern: '/ai', section: 'ai', render: () => <AiParse /> },
   { pattern: '/complexes', section: 'complexes', render: () => <Complexes /> },
+  { pattern: '/marketing', section: 'marketing', render: () => <Marketing /> },
+  { pattern: '/campaigns', section: 'campaigns', render: () => <Campaigns /> },
+  { pattern: '/promo', section: 'promo', render: () => <Promo /> },
+  { pattern: '/collections', section: 'collections', render: () => <Collections /> },
+  { pattern: '/abtests', section: 'abtests', render: () => <AbTests /> },
+  { pattern: '/money', section: 'money', render: () => <Money /> },
+  { pattern: '/plans', section: 'plans', render: () => <Plans /> },
+  { pattern: '/payments', section: 'payments', render: () => <Payments /> },
   { pattern: '/listings', section: 'listings', render: () => <Listings /> },
   { pattern: '/listings/:id', section: 'listings', crumb: 'Карточка объявления', render: p => <ListingCard id={p.id} /> },
   { pattern: '/moderation', section: 'moderation', render: () => <Moderation /> },

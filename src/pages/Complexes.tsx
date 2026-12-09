@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, download, patch, post } from '../api';
 import { Bars } from '../ui/charts';
-import { CardHead, Dialog, Empty, Icon, Kpi, Loaded, num, PageHead, Pill, Switch, useAction, useApp, useLoad, usd } from '../ui/kit';
+import { CardHead, Dialog, Empty, Icon, Kpi, Loaded, num, PageHead, Pill, Toggle, useAction, useApp, useLoad, usd } from '../ui/kit';
 
 type Complex = {
   id: number; name: string; developer: string; district_id: number | null; district: string | null; address: string | null; stage: Stage; completion: string | null;
@@ -122,8 +122,8 @@ function ComplexForm({ c, districts, onClose, onDone }: { c: Complex | null; dis
       <label className="fl">Сайт<input className="inp" value={f.website} onChange={set('website')} /></label>
       <label className="fl">Фото (ссылка)<input className="inp" value={f.photo} onChange={set('photo')} /></label>
       <label className="fl">Заметка<textarea className="inp" rows={2} value={f.note} onChange={set('note')} /></label>
-      <Switch on={f.partner} onChange={v => setF({ ...f, partner: v })} label="Партнёр (данные от застройщика)" />
-      <Switch on={f.active} onChange={v => setF({ ...f, active: v })} label="Показывать в справочнике" />
+      <Toggle on={f.partner} onChange={v => setF({ ...f, partner: v })} label="Партнёр (данные от застройщика)" />
+      <Toggle on={f.active} onChange={v => setF({ ...f, active: v })} label="Показывать в справочнике" />
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn" onClick={onClose}>Отмена</button>
         <button className="btn bp" disabled={busy || !f.name.trim()} onClick={() => void save()}>Сохранить</button>
