@@ -152,7 +152,7 @@ export function Pipeline() {
               <Kpi icon="alert" label="Ошибок" value={num(data.last_24h.errors)} note={`упавших запусков: ${data.last_24h.failed_runs}`} />
             </div>
             <RunsTable runs={data.items} withSource />
-            <div className="card p0"><Pager next={data.next_cursor} isFirst={!cursor} onNext={() => setCursor(data.next_cursor)} onFirst={() => setCursor(null)} /></div>
+            <div className="card p0"><Pager data={data} onCursor={setCursor} /></div>
           </>
         )}
       </Loaded>

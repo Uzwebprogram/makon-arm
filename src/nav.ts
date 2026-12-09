@@ -26,6 +26,7 @@ export const NAV: [string, NavItem[]][] = [
   ]],
   ['Люди', [
     { id: 'clients', title: 'Клиенты', icon: 'users', ready: true, roles: [S, K, M] },
+    { id: 'agents', title: 'Наши риелторы', icon: 'user', ready: true, roles: [M, S] },
     { id: 'realtors', title: 'Риелторы и агентства', icon: 'brief', ready: true, roles: [S, M] },
     { id: 'requests', title: 'Заявки · подбор', icon: 'target', ready: true, roles: [M, S, K] },
     { id: 'radar', title: 'Радар', icon: 'radar', ready: true, roles: [K, S, A] },

@@ -18,6 +18,7 @@ import { AiParse, Analytics, Monitoring, Reports } from './pages/Insights';
 import { AbTests, Campaigns, Collections, Marketing, Promo } from './pages/Growth';
 import { Money, Payments, Plans } from './pages/Money';
 import { ParserCard, ParserRun, Parsers } from './pages/Parsers';
+import { Agents } from './pages/Agents';
 
 type Page = { pattern: string; section: string; crumb?: string; render: (p: Record<string, string>) => ReactNode };
 
@@ -49,6 +50,7 @@ const PAGES: Page[] = [
   { pattern: '/dicts', section: 'dicts', render: () => <Districts /> },
   { pattern: '/clients', section: 'clients', render: () => <Clients /> },
   { pattern: '/clients/:id', section: 'clients', crumb: 'Профиль клиента', render: p => <ClientCard id={p.id} /> },
+  { pattern: '/agents', section: 'agents', render: () => <Agents /> },
   { pattern: '/realtors', section: 'realtors', render: () => <Realtors /> },
   { pattern: '/requests', section: 'requests', render: () => <Requests /> },
   { pattern: '/requests/:id', section: 'requests', crumb: 'Заявка', render: p => <RequestCard id={p.id} /> },

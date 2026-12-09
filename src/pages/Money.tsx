@@ -260,13 +260,13 @@ export function Payments() {
               </div>
             ))}
             {!d.items.length && <Empty icon="coins" title="Платежей нет" text="Когда риелтор оплатит тариф, оформите подписку с платежом или внесите платёж отдельно." />}
-            <Pager next={d.next_cursor} isFirst={!cursor} onNext={() => setCursor(d.next_cursor)} onFirst={() => setCursor(null)} />
+            <Pager data={d} onCursor={setCursor} />
           </>
         ) : (
           <>
             <SubRows items={d.items as Sub[]} onChange={load.reload} />
             {!d.items.length && <Empty icon="tag" title="Подписок нет" />}
-            <Pager next={d.next_cursor} isFirst={!cursor} onNext={() => setCursor(d.next_cursor)} onFirst={() => setCursor(null)} />
+            <Pager data={d} onCursor={setCursor} />
           </>
         ))}</Loaded>
       </div>

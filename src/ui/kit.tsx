@@ -168,12 +168,36 @@ export function Seg<T extends string>({ value, options, onChange }: { value: T; 
   );
 }
 
-export function Pager({ next, onNext, onFirst, isFirst }: { next: string | null; onNext: () => void; onFirst: () => void; isFirst: boolean }) {
-  if (!next && isFirst) return null;
+type Paged = { items: unknown[]; next_cursor: string | null; prev_cursor?: string | null; offset?: number; limit?: number; total?: number };
+const cursorAt = (offset: number) => offset <= 0 ? null : btoa(JSON.stringify({ o: offset })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/** Page numbers, "21–40 из 143" and back/forward for any admin list that the API pages. */
+export function Pager({ data, onCursor }: { data: Paged; onCursor: (cursor: string | null) => void }) {
+  const offset = data.offset ?? 0;
+  const limit = data.limit ?? (data.items.length || 1);
+  const total = data.total;
+  const pages = total !== undefined ? Math.max(1, Math.ceil(total / limit)) : null;
+  const cur = Math.floor(offset / limit) + 1;
+  if (!data.items.length && offset === 0) return null;
+  const go = (p: number) => { onCursor(cursorAt((p - 1) * limit)); document.querySelector('.main')?.scrollTo?.({ top: 0 }); window.scrollTo({ top: 0 }); };
+  const nums: (number | '…')[] = [];
+  if (pages) {
+    for (let p = 1; p <= pages; p++) {
+      if (p === 1 || p === pages || Math.abs(p - cur) <= 2) nums.push(p);
+      else if (nums[nums.length - 1] !== '…') nums.push('…');
+    }
+  }
+  const from = data.items.length ? offset + 1 : 0;
+  const to = offset + data.items.length;
   return (
     <div className="pager">
-      <button className="btn s" disabled={isFirst} onClick={onFirst}>В начало</button>
-      <button className="btn s" disabled={!next} onClick={onNext}>Дальше <Icon n="right" s={14} /></button>
+      <span className="sm muted grow">{from}–{to}{total !== undefined ? ` из ${total.toLocaleString('ru-RU')}` : ''}</span>
+      <button className="btn s" disabled={offset === 0} onClick={() => go(cur - 1)} aria-label="Предыдущая страница"><Icon n="left" s={14} />Назад</button>
+      {pages && pages > 1 && nums.map((p, i) => p === '…'
+        ? <span key={'e' + i} className="sm muted" style={{ padding: '0 4px' }}>…</span>
+        : <button key={p} className={'btn s' + (p === cur ? ' bp' : '')} aria-current={p === cur ? 'page' : undefined} onClick={() => p !== cur && go(p)}>{p}</button>)}
+      {!pages && <span className="sm" style={{ padding: '0 6px' }}>Стр. {cur}</span>}
+      <button className="btn s" disabled={!data.next_cursor} onClick={() => go(cur + 1)} aria-label="Следующая страница">Вперёд <Icon n="right" s={14} /></button>
     </div>
   );
 }
