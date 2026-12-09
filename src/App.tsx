@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ROLE_TITLE, signIn, signOut, type Staff } from './auth';
+import { onSessionExpired, restore, ROLE_TITLE, signOut, type Staff } from './auth';
+import { Login } from './Login';
 import { canSee, NAV, NAV_BY_ID, pathOf } from './nav';
 import { Link, match, useLocation } from './router';
 import { App as AppContext, Icon, initials, useToast } from './ui/kit';
@@ -50,12 +51,14 @@ function resolve(path: string): { page?: Page; params: Record<string, string>; s
 
 export function Root() {
   const [me, setMe] = useState<Staff | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
-    signIn().then(setMe, (e: unknown) => setFailed(e instanceof Error ? e.message : 'Keycloak недоступен'));
+    onSessionExpired(() => { setMe(null); setNotice('Сессия истекла. Войдите снова.'); });
+    restore().then(setMe, (e: unknown) => setNotice(e instanceof Error ? e.message : null)).finally(() => setChecked(true));
   }, []);
-  if (failed) return <div className="center"><Icon n="alert" s={28} /><b style={{ color: '#fff' }}>Не удалось войти</b><span>{failed}</span><button className="btn" onClick={() => location.reload()}>Повторить</button></div>;
-  if (!me) return <div className="center"><span>Вход через Keycloak…</span></div>;
+  if (!checked) return <div className="center"><span>Загрузка…</span></div>;
+  if (!me) return <Login onDone={s => { setNotice(null); setMe(s); }} notice={notice} />;
   if (!me.roles.length) return <div className="center"><Icon n="lock" s={28} /><b style={{ color: '#fff' }}>У вашей учётной записи нет роли</b><span>Попросите администратора выдать роль.</span><button className="btn" onClick={signOut}>Выйти</button></div>;
   return <Shell me={me} />;
 }

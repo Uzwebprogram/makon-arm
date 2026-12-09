@@ -183,3 +183,14 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .photos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:var(--b3)}
 .center{display:flex;align-items:center;justify-content:center;height:100vh;color:#D9CBB5;gap:12px;flex-direction:column;font-family:var(--f)}
 @media (max-width:1100px){.g4,.g5{grid-template-columns:repeat(2,1fr)}.g21,.g12,.g31,.g3{grid-template-columns:1fr}.srch{display:none}}
+/* own login page (credentials go to Keycloak in the background) */
+.app.login{align-items:center;justify-content:center;padding:20px;overflow:auto}
+.login-card{width:100%;max-width:400px;display:flex;flex-direction:column;gap:14px;padding:28px 28px 26px}
+.login-logo{display:flex;align-items:center;gap:10px}
+.login-logo .lg{width:40px;height:40px;border-radius:13px;background:#141414;color:#F4EFE6;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px}
+.login-logo b{display:block;font-size:16px}.login-logo small{font-size:12px;color:var(--fg3)}
+.login-card h1{font-size:22px;font-weight:700;letter-spacing:-.01em;margin:6px 0 2px}
+.login-f{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:600;color:var(--fg2)}
+.login-f i{font-style:normal;font-weight:400;color:var(--fg3);margin-left:4px}
+.login-err{display:flex;gap:8px;align-items:flex-start;background:var(--b1);border:1px solid var(--line2);border-radius:var(--r);padding:10px 12px;font-size:13px;line-height:1.4}
+.login-btn{min-height:44px;font-size:14px;margin-top:4px}

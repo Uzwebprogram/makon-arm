@@ -25,7 +25,7 @@ export function StaffPage() {
   const COLS = '1.8fr 2fr .9fr .6fr';
   return (
     <>
-      <PageHead title="Сотрудники и роли" sub="Учётные записи живут в Keycloak (realm makon-staff). Вход с паролем и одноразовым кодом (TOTP).">
+      <PageHead title="Сотрудники и роли" sub="Учётные записи живут в Keycloak (realm makon-staff). Вход на странице админ-панели: логин и пароль, код 2FA (TOTP) по желанию.">
         <button className="btn bp" disabled={!load.data} onClick={() => setForm('new')}><Icon n="userplus" s={15} />Пригласить</button>
       </PageHead>
       {notConfigured ? (
@@ -56,7 +56,7 @@ export function StaffPage() {
       {form && <StaffForm u={form === 'new' ? null : form} onClose={() => setForm(null)} onDone={res => { setForm(null); if (res) setCreated(res); load.reload(); }} />}
       {created && (
         <Dialog title="Сотрудник приглашён" onClose={() => setCreated(null)}>
-          <span className="sm">Передайте данные для первого входа лично. Пароль показывается один раз; при входе Keycloak попросит сменить его и подключить приложение-аутентификатор.</span>
+          <span className="sm">Передайте данные для первого входа лично. Пароль показывается один раз, сохраните его в надёжном месте.</span>
           <div className="kv2"><span>Логин</span><b className="mono">{created.email}</b><span>Временный пароль</span><b className="mono">{created.temp_password}</b></div>
           <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={() => navigator.clipboard?.writeText(created.temp_password)}><Icon n="copy" s={15} />Скопировать пароль</button><button className="btn bp" onClick={() => setCreated(null)}>Готово</button></div>
         </Dialog>
