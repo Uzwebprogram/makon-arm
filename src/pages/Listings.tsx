@@ -53,7 +53,7 @@ export function Listings() {
           <option value="">Кто сдаёт</option>{Object.entries(OWNER_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <select className="inp s" style={{ width: 140 }} value={f.source} onChange={e => change('source', e.target.value)} aria-label="Источник">
-          <option value="">Все источники</option><option value="telegram">Telegram</option><option value="olx">OLX.uz</option><option value="joymee">Joymee.uz</option>
+          <option value="">Все источники</option><option value="telegram">Telegram</option><option value="olx">OLX.uz</option><option value="joymee">Joymee.uz</option><option value="johny">Johny.uz</option>
         </select>
         <button className={'chip' + (f.suspicious ? ' on' : '')} onClick={() => change('suspicious', f.suspicious ? '' : '1')}><Icon n="alert" s={14} />Подозрительные</button>
       </div>
