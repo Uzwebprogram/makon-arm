@@ -8,8 +8,8 @@ const M: Role = 'MODERATOR', A: Role = 'ANALYST', K: Role = 'MARKETER', S: Role 
 export const NAV: [string, NavItem[]][] = [
   ['Обзор', [
     { id: 'dash', title: 'Дашборд', icon: 'dash', ready: true, roles: '*' },
-    { id: 'analytics', title: 'Аналитика', icon: 'rep', ready: false, roles: [A, K, F] },
-    { id: 'reports', title: 'Отчёты', icon: 'file', ready: false, roles: [A, K, F] },
+    { id: 'analytics', title: 'Аналитика', icon: 'rep', ready: true, roles: [A, K, F] },
+    { id: 'reports', title: 'Отчёты', icon: 'file', ready: true, roles: [A, K, F] },
   ]],
   ['Каталог', [
     { id: 'listings', title: 'Объявления', icon: 'home', ready: true, roles: [M, S] },
@@ -20,7 +20,7 @@ export const NAV: [string, NavItem[]][] = [
   ['Данные', [
     { id: 'sources', title: 'Источники', icon: 'rss', ready: true, roles: [A] },
     { id: 'pipeline', title: 'Конвейер', icon: 'layers', ready: true, roles: [A] },
-    { id: 'ai', title: 'ИИ-разбор', icon: 'cpu', ready: false, roles: [A] },
+    { id: 'ai', title: 'ИИ-разбор', icon: 'cpu', ready: true, roles: [A] },
     { id: 'dicts', title: 'Справочники', icon: 'book', ready: true, roles: [A, M] },
   ]],
   ['Люди', [
@@ -48,7 +48,7 @@ export const NAV: [string, NavItem[]][] = [
   ['Система', [
     { id: 'staff', title: 'Сотрудники и роли', icon: 'shield', ready: true, roles: [] },
     { id: 'audit', title: 'Аудит', icon: 'audit', ready: true, roles: [] },
-    { id: 'monitor', title: 'Мониторинг', icon: 'act', ready: false, roles: [A] },
+    { id: 'monitor', title: 'Мониторинг', icon: 'act', ready: true, roles: [A] },
     { id: 'settings', title: 'Настройки', icon: 'set', ready: true, roles: '*' },
   ]],
 ];

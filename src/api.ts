@@ -48,3 +48,21 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
 export const post = <T = any>(path: string, body: unknown = {}) => api<T>(path, { method: 'POST', body });
 export const patch = <T = any>(path: string, body: unknown) => api<T>(path, { method: 'PATCH', body });
 export const put = <T = any>(path: string, body: unknown) => api<T>(path, { method: 'PUT', body });
+
+/** Downloads a file from the API (CSV reports) with the staff token and saves it in the browser. */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const token = await accessToken();
+  const res = await fetch(BASE + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} }).catch(() => null);
+  if (!res) throw new ApiError(0, 'NETWORK', 'Нет связи с сервером. Проверьте подключение.');
+  if (!res.ok) {
+    const e = (await res.json().catch(() => null))?.error ?? {};
+    throw new ApiError(res.status, e.code ?? 'HTTP_' + res.status, e.message ?? 'Ошибка ' + res.status, e.details ?? {}, e.request_id);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
