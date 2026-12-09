@@ -19,6 +19,7 @@ export const NAV: [string, NavItem[]][] = [
   ]],
   ['Данные', [
     { id: 'sources', title: 'Источники', icon: 'rss', ready: true, roles: [A] },
+    { id: 'parsers', title: 'Парсеры', icon: 'globe', ready: true, roles: [A] },
     { id: 'pipeline', title: 'Конвейер', icon: 'layers', ready: true, roles: [A] },
     { id: 'ai', title: 'ИИ-разбор', icon: 'cpu', ready: true, roles: [A] },
     { id: 'dicts', title: 'Справочники', icon: 'book', ready: true, roles: [A, M] },

@@ -17,6 +17,7 @@ import { Complexes } from './pages/Complexes';
 import { AiParse, Analytics, Monitoring, Reports } from './pages/Insights';
 import { AbTests, Campaigns, Collections, Marketing, Promo } from './pages/Growth';
 import { Money, Payments, Plans } from './pages/Money';
+import { ParserCard, ParserRun, Parsers } from './pages/Parsers';
 
 type Page = { pattern: string; section: string; crumb?: string; render: (p: Record<string, string>) => ReactNode };
 
@@ -41,6 +42,9 @@ const PAGES: Page[] = [
   { pattern: '/dups', section: 'dups', render: () => <Duplicates /> },
   { pattern: '/sources', section: 'sources', render: () => <Sources /> },
   { pattern: '/sources/:id', section: 'sources', crumb: 'Карточка источника', render: p => <SourceCard id={p.id} /> },
+  { pattern: '/parsers', section: 'parsers', render: () => <Parsers /> },
+  { pattern: '/parsers/runs/:id', section: 'parsers', crumb: 'Запуск парсера', render: p => <ParserRun id={p.id} /> },
+  { pattern: '/parsers/:id', section: 'parsers', crumb: 'Карточка парсера', render: p => <ParserCard id={p.id} /> },
   { pattern: '/pipeline', section: 'pipeline', render: () => <Pipeline /> },
   { pattern: '/dicts', section: 'dicts', render: () => <Districts /> },
   { pattern: '/clients', section: 'clients', render: () => <Clients /> },
