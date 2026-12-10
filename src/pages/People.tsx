@@ -9,7 +9,7 @@ type Account = {
   kind: string; status: string; blocked_reason: string | null; rating: number | null; rating_count: number; created_at: string; last_seen_at: string | null;
 };
 const KIND: Record<string, string> = { client: 'Клиент', owner: 'Хозяин', realtor: 'Риелтор' };
-const NOTIFY: Record<string, string> = { now: 'Сразу', digest: 'Дайджест 2 раза в день', off: 'Выключены' };
+const NOTIFY: Record<string, string> = { now: 'Каждый час', digest: 'Дайджест 2 раза в день', off: 'Выключены' };
 
 export function Clients() {
   const { query } = useLocation();

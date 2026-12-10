@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { api, img, patch, post, qs, type Page } from '../api';
 import { hasRole } from '../auth';
 import { Link, navigate, setQuery, useLocation } from '../router';
@@ -12,9 +12,25 @@ export const useDistricts = () => useLoad(() => api<{ items: District[] }>('/v1/
 type Row = {
   id: number; status: string; rooms: number; area: number | null; floor: number | null; floors: number | null; price_usd: number; district_name: string | null;
   landmark: string | null; owner_kind: string; photos: string[]; market_delta_pct: number | null; suspicious: boolean; first_seen_at: string; channels: number;
-  views: number; open_reports: number; hidden_reason: string | null;
+  views: number; open_reports: number; hidden_reason: string | null; shared?: boolean; price_check?: 'pending' | 'approved' | 'rejected' | null; text_preview?: string;
 };
 
+/** «Опубликовать» / «Не публиковать» for a listing held by the price check. */
+function PriceCheckButtons({ id, done }: { id: number; done: () => void }) {
+  const { busy, run } = useAction();
+  const act = (decision: 'publish' | 'reject') => (e: MouseEvent) => {
+    e.stopPropagation();
+    run(() => post(`/v1/admin/listings/${id}/price-check`, { decision }), decision === 'publish' ? 'Опубликовано: клиенты видят объявление' : 'Не опубликовано').then(ok => ok && done());
+  };
+  return (
+    <span className="row" style={{ gap: 6 }}>
+      <button className="btn s bp" disabled={busy} onClick={act('publish')}><Icon n="eye" s={14} />Опубликовать</button>
+      <button className="btn s" disabled={busy} onClick={act('reject')}><Icon n="eyeoff" s={14} />Не публиковать</button>
+    </span>
+  );
+}
+
+const HIDDEN_REASON: Record<string, string> = { price_rejected: 'не опубликовано после проверки цены', price_check: 'ждёт проверки цены' };
 const STATUS: Record<string, [string, 'dk' | 'bg' | 'mu']> = { active: ['Активно', 'dk'], hidden: ['Скрыто', 'bg'], archived: ['В архиве', 'mu'] };
 const COLS = '64px 1.7fr 1fr .9fr .9fr .8fr .8fr .9fr';
 
@@ -27,15 +43,21 @@ export function Delta({ pct }: { pct: number | null }) {
 export function Listings() {
   const { query } = useLocation();
   const districts = useDistricts();
-  const f = { q: query.get('q') ?? '', status: query.get('status') ?? '', district_id: query.get('district_id') ?? '', owner_kind: query.get('owner_kind') ?? '', rooms: query.get('rooms') ?? '', suspicious: query.get('suspicious') ?? '', source: query.get('source') ?? '', moderation: query.get('moderation') ?? '', own: query.get('own') ?? '' };
+  const f = { q: query.get('q') ?? '', status: query.get('status') ?? '', district_id: query.get('district_id') ?? '', owner_kind: query.get('owner_kind') ?? '', rooms: query.get('rooms') ?? '', suspicious: query.get('suspicious') ?? '', source: query.get('source') ?? '', moderation: query.get('moderation') ?? '', own: query.get('own') ?? '', price_check: query.get('price_check') ?? '' };
+  const held = f.price_check === 'pending';
   const [cursor, setCursor] = useState<string | null>(null);
   const [text, setText] = useState(f.q);
-  const load = useLoad(() => api<Page<Row>>('/v1/admin/listings' + qs({ ...f, cursor })), [query.toString(), cursor]);
+  const load = useLoad(() => api<Page<Row> & { price_pending?: number }>('/v1/admin/listings' + qs({ ...f, cursor })), [query.toString(), cursor]);
   const change = (k: string, v: string) => { setCursor(null); setQuery({ [k]: v || undefined }); };
 
   return (
     <>
       <PageHead title="Объявления" sub={load.data?.total !== undefined ? `Всего в базе: ${num(load.data.total)}` : 'Все карточки, собранные из каналов'} />
+      <div className="tabs" style={{ marginBottom: 12 }}>
+        <button className={held ? '' : 'on'} onClick={() => change('price_check', '')}>Все объявления</button>
+        <button className={held ? 'on' : ''} onClick={() => change('price_check', 'pending')}>Не опубликованы для клиентов{load.data?.price_pending ? ` (${num(load.data.price_pending)})` : ''}</button>
+      </div>
+      {held && <div className="alert" style={{ marginBottom: 12 }}><Icon n="info" />Цена намного ниже обычной, поэтому клиенты эти объявления не видят. Проверьте текст: если всё в порядке, нажмите «Опубликовать». Объявления о подселении («1 ta qiz olinadi», «ищем соседку») публикуются сами, с пометкой «цена за место».</div>}
       <div className="card row wrap" style={{ padding: 12 }}>
         <form className="grow" style={{ minWidth: 220 }} onSubmit={e => { e.preventDefault(); change('q', text.trim()); }}>
           <label className="inp s"><Icon n="search" s={15} /><input style={{ border: 0, outline: 0, flex: 1, background: 'none' }} placeholder="ID или текст объявления" value={text} onChange={e => setText(e.target.value)} /></label>
@@ -70,13 +92,14 @@ export function Listings() {
                 {x.photos[0] ? <img className="thumbimg" src={img(x.photos[0])} alt="" /> : <span className="thumbimg" />}
                 <div style={{ minWidth: 0 }}>
                   <b className="sb6">#{x.id} · {roomsTitle(x.rooms)}{x.area ? `, ${x.area} м²` : ''}{x.floor ? `, ${x.floor}/${x.floors ?? '?'} эт.` : ''}</b>
-                  <div className="xs f3 ellipsis">{x.landmark ?? 'ориентир не указан'} · {x.channels} канал(а){x.open_reports ? ` · жалоб: ${x.open_reports}` : ''}</div>
+                  <div className="xs f3 ellipsis">{x.shared ? 'Подселение, цена за место · ' : ''}{x.landmark ?? 'ориентир не указан'} · {x.channels} канал(а){x.open_reports ? ` · жалоб: ${x.open_reports}` : ''}</div>
+                  {held && x.text_preview && <div className="xs ellipsis" style={{ marginTop: 2 }}>{x.text_preview}</div>}
                 </div>
                 <span>{x.district_name ?? '—'}</span>
                 <b>{usd(x.price_usd)}</b>
                 <span className="row" style={{ gap: 6 }}><Delta pct={x.market_delta_pct} />{x.suspicious && <span title="Подозрительно"><Icon n="alert" s={14} /></span>}</span>
                 <span className="sm">{OWNER_KIND[x.owner_kind] ?? x.owner_kind}</span>
-                <span><Pill kind={STATUS[x.status]?.[1] ?? 'mu'} dot>{STATUS[x.status]?.[0] ?? x.status}</Pill></span>
+                <span>{held ? <PriceCheckButtons id={x.id} done={load.reload} /> : <Pill kind={STATUS[x.status]?.[1] ?? 'mu'} dot>{STATUS[x.status]?.[0] ?? x.status}</Pill>}</span>
                 <span className="sm muted">{dt(x.first_seen_at)}</span>
               </div>
             ))}
@@ -116,7 +139,10 @@ export function ListingCard({ id }: { id: string }) {
             {mod && x.status === 'active' && <button className="btn" onClick={() => setHide(true)}><Icon n="eyeoff" s={15} />Скрыть</button>}
             {mod && x.status === 'hidden' && (!x.moderation || x.moderation === 'approved') && <button className="btn bp" disabled={busy} onClick={() => run(() => post(`/v1/admin/listings/${x.id}/unhide`), 'Объявление снова в ленте').then(ok => ok && load.reload())}><Icon n="eye" s={15} />Вернуть в ленту</button>}
           </PageHead>
-          {x.hidden_reason && <div className="alert"><Icon n="info" />Причина: {x.hidden_reason}</div>}
+          {x.price_check === 'pending' && mod && (
+            <div className="alert row wrap" style={{ gap: 10 }}><Icon n="alert" />Не опубликовано для клиентов: цена намного ниже обычной. Проверьте текст и решите.<span className="grow" /><PriceCheckButtons id={x.id} done={load.reload} /></div>
+          )}
+          {x.hidden_reason && x.hidden_reason !== 'price_check' && <div className="alert"><Icon n="info" />Причина: {HIDDEN_REASON[x.hidden_reason] ?? x.hidden_reason}</div>}
           <div className="g31">
             <div className="col" style={{ gap: 14 }}>
               {x.photos.length > 0 && <div className="card"><div className="photos">{x.photos.slice(0, 8).map(p => <img key={p} src={img(p)} alt="" />)}</div></div>}
