@@ -13,6 +13,7 @@ type Row = {
   id: number; status: string; rooms: number; area: number | null; floor: number | null; floors: number | null; price_usd: number; district_name: string | null;
   landmark: string | null; owner_kind: string; photos: string[]; market_delta_pct: number | null; suspicious: boolean; first_seen_at: string; channels: number;
   views: number; open_reports: number; hidden_reason: string | null; shared?: boolean; price_check?: 'pending' | 'approved' | 'rejected' | null; text_preview?: string;
+  review_reasons?: string[];
 };
 
 /** «Опубликовать» / «Не публиковать» for a listing held by the price check. */
@@ -30,7 +31,13 @@ function PriceCheckButtons({ id, done }: { id: number; done: () => void }) {
   );
 }
 
-const HIDDEN_REASON: Record<string, string> = { price_rejected: 'не опубликовано после проверки цены', price_check: 'ждёт проверки цены' };
+const HIDDEN_REASON: Record<string, string> = { price_rejected: 'не опубликовано после проверки', price_check: 'ждёт проверки', no_photo: 'нет фото' };
+/** Why a collected listing waits in «Не опубликованы для клиентов». */
+const REVIEW_REASON: Record<string, string> = { cheap: 'Слишком дешёво', no_photo: 'Нет фото', no_area: 'Нет площади', no_floor: 'Нет этажа' };
+const reviewText = (r?: string[]) => (r?.length ? r : ['cheap']).map(x => (REVIEW_REASON[x] ?? x).toLowerCase()).join(', ');
+function ReviewReasons({ r }: { r?: string[] }) {
+  return <span className="row wrap" style={{ gap: 4, marginTop: 4 }}>{(r?.length ? r : ['cheap']).map(x => <Pill key={x} kind="out">{REVIEW_REASON[x] ?? x}</Pill>)}</span>;
+}
 const STATUS: Record<string, [string, 'dk' | 'bg' | 'mu']> = { active: ['Активно', 'dk'], hidden: ['Скрыто', 'bg'], archived: ['В архиве', 'mu'] };
 const COLS = '64px 1.7fr 1fr .9fr .9fr .8fr .8fr .9fr';
 
@@ -93,6 +100,7 @@ export function Listings() {
                 <div style={{ minWidth: 0 }}>
                   <b className="sb6">#{x.id} · {roomsTitle(x.rooms)}{x.area ? `, ${x.area} м²` : ''}{x.floor ? `, ${x.floor}/${x.floors ?? '?'} эт.` : ''}</b>
                   <div className="xs f3 ellipsis">{x.shared ? 'Подселение, цена за место · ' : ''}{x.landmark ?? 'ориентир не указан'} · {x.channels} канал(а){x.open_reports ? ` · жалоб: ${x.open_reports}` : ''}</div>
+                  {held && <ReviewReasons r={x.review_reasons} />}
                   {held && x.text_preview && <div className="xs ellipsis" style={{ marginTop: 2 }}>{x.text_preview}</div>}
                 </div>
                 <span>{x.district_name ?? '—'}</span>
@@ -140,7 +148,7 @@ export function ListingCard({ id }: { id: string }) {
             {mod && x.status === 'hidden' && (!x.moderation || x.moderation === 'approved') && <button className="btn bp" disabled={busy} onClick={() => run(() => post(`/v1/admin/listings/${x.id}/unhide`), 'Объявление снова в ленте').then(ok => ok && load.reload())}><Icon n="eye" s={15} />Вернуть в ленту</button>}
           </PageHead>
           {x.price_check === 'pending' && mod && (
-            <div className="alert row wrap" style={{ gap: 10 }}><Icon n="alert" />Не опубликовано для клиентов: цена намного ниже обычной. Проверьте текст и решите.<span className="grow" /><PriceCheckButtons id={x.id} done={load.reload} /></div>
+            <div className="alert row wrap" style={{ gap: 10 }}><Icon n="alert" />Не опубликовано для клиентов: {reviewText(x.review_reasons)}. Проверьте объявление и решите.<span className="grow" /><PriceCheckButtons id={x.id} done={load.reload} /></div>
           )}
           {x.hidden_reason && x.hidden_reason !== 'price_check' && <div className="alert"><Icon n="info" />Причина: {HIDDEN_REASON[x.hidden_reason] ?? x.hidden_reason}</div>}
           <div className="g31">
