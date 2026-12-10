@@ -33,13 +33,13 @@ export function match(pattern: string, path: string): Record<string, string> | n
   return out;
 }
 
-export function Link({ to, className, children, title }: { to: string; className?: string; children: ReactNode; title?: string }) {
+export function Link({ to, className, children, title, 'aria-label': label }: { to: string; className?: string; children: ReactNode; title?: string; 'aria-label'?: string }) {
   const go = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     navigate(to);
   };
-  return <a href={to} className={className} onClick={go} title={title}>{children}</a>;
+  return <a href={to} className={className} onClick={go} title={title} aria-label={label}>{children}</a>;
 }
 
 /** Keeps list filters in the URL so a page can be shared and survives reload. */

@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { onSessionExpired, restore, ROLE_TITLE, signOut, type Staff } from './auth';
 import { Login } from './Login';
-import { canSee, NAV, NAV_BY_ID, pathOf } from './nav';
+import { canSee, NAV_BY_ID, orderedNav, pathOf, type NavItem } from './nav';
+import { resolvedMode, toggleMode, useUi } from './theme';
+import { Appearance } from './pages/Appearance';
 import { Link, match, useLocation } from './router';
 import { App as AppContext, Icon, initials, useToast } from './ui/kit';
 import { Dashboard } from './pages/Dashboard';
@@ -60,6 +62,7 @@ const PAGES: Page[] = [
   { pattern: '/staff', section: 'staff', render: () => <StaffPage /> },
   { pattern: '/audit', section: 'audit', render: () => <Audit /> },
   { pattern: '/settings', section: 'settings', render: () => <Settings /> },
+  { pattern: '/appearance', section: 'appearance', render: () => <Appearance /> },
 ];
 
 function resolve(path: string): { page?: Page; params: Record<string, string>; section?: string } {
@@ -104,38 +107,36 @@ function Shell({ me }: { me: Staff }) {
   else if (!page) body = <Placeholder title={nav!.title} />;
   else body = page.render(params);
 
+  const ui = useUi();
+  const dark = resolvedMode(ui) === 'dark';
+  const groups = orderedNav(ui.groups)
+    .map(([group, items]) => [group, items.filter(i => canSee(me.roles, i.id))] as [string, NavItem[]])
+    .filter(([, items]) => items.length);
+
   return (
     <AppContext.Provider value={{ me, toast }}>
-      <div className="app">
-        <aside className="sb">
-          <div className="sb-logo">
-            <span className="lg">M</span>
-            <div><b>Makon</b><small>Админ-панель</small></div>
-          </div>
-          <nav className="sb-nav">
-            {NAV.map(([group, items]) => {
-              const visible = items.filter(i => canSee(me.roles, i.id));
-              if (!visible.length) return null;
-              return (
-                <div key={group} style={{ display: 'contents' }}>
-                  <div className="sb-g">{group}</div>
-                  {visible.map(i => (
-                    <Link key={i.id} to={pathOf(i.id)} className={'sb-it' + (section === i.id ? ' on' : '')}>
-                      <span className="ib"><Icon n={i.icon} s={15} /></span>
-                      <span className="ellipsis">{i.title}</span>
-                      {!i.ready && <span className="cnt" style={{ background: 'rgba(255,255,255,.12)', color: '#D9CBB5' }}>скоро</span>}
-                    </Link>
-                  ))}
-                </div>
-              );
-            })}
-          </nav>
-          <div className="sb-me">
-            <span className="av b4">{initials(me.name)}</span>
-            <div className="grow"><b>{me.name || me.email}</b><small>{me.roles.map(r => ROLE_TITLE[r]).join(', ')}</small></div>
-            <button className="ic sm" onClick={signOut} title="Выйти" aria-label="Выйти"><Icon n="logout" s={15} /></button>
-          </div>
-        </aside>
+      <div className={'app m-' + ui.menu}>
+        {ui.menu === 'top'
+          ? <TopNav groups={groups} section={section} me={me} />
+          : <aside className="sb">
+              <div className="sb-logo">
+                <span className="lg">M</span>
+                <div><b>Makon</b><small>Админ-панель</small></div>
+              </div>
+              <nav className="sb-nav">
+                {groups.map(([group, items]) => (
+                  <div key={group} style={{ display: 'contents' }}>
+                    <div className="sb-g">{group}</div>
+                    {items.map(i => <NavLink key={i.id} i={i} on={section === i.id} />)}
+                  </div>
+                ))}
+              </nav>
+              <div className="sb-me">
+                <span className="av b4">{initials(me.name)}</span>
+                <div className="grow"><b>{me.name || me.email}</b><small>{me.roles.map(r => ROLE_TITLE[r]).join(', ')}</small></div>
+                <button className="ic sm" onClick={signOut} title="Выйти" aria-label="Выйти"><Icon n="logout" s={15} /></button>
+              </div>
+            </aside>}
         <main className="main">
           <div className="tb">
             <div className="crumb">
@@ -143,11 +144,66 @@ function Shell({ me }: { me: Staff }) {
               {nav && <><Icon n="right" s={12} />{page?.crumb ? <Link to={pathOf(nav.id)}>{nav.title}</Link> : <b>{nav.title}</b>}</>}
               {page?.crumb && <><Icon n="right" s={12} /><b>{page.crumb}</b></>}
             </div>
+            <button className="ic" onClick={toggleMode} title={dark ? 'Светлая тема' : 'Тёмная тема'} aria-label={dark ? 'Включить светлую тему' : 'Включить тёмную тему'}>
+              <Icon n={dark ? 'sun' : 'moon'} s={17} />
+            </button>
+            <Link to="/appearance" className={'ic' + (section === 'appearance' ? ' on' : '')} title="Внешний вид" aria-label="Внешний вид"><Icon n="palette" s={17} /></Link>
           </div>
           <div className="ct">{body}</div>
         </main>
         {toastText && <div className="toast" role="status"><i><Icon n="check" s={13} w={3} /></i>{toastText}</div>}
       </div>
     </AppContext.Provider>
+  );
+}
+
+function NavLink({ i, on }: { i: NavItem; on: boolean }) {
+  return (
+    <Link to={pathOf(i.id)} className={'sb-it' + (on ? ' on' : '')}>
+      <span className="ib"><Icon n={i.icon} s={15} /></span>
+      <span className="ellipsis">{i.title}</span>
+      {!i.ready && <span className="cnt soon">скоро</span>}
+    </Link>
+  );
+}
+
+/** Menu along the top: one button per group, its sections in a drop-down. */
+function TopNav({ groups, section, me }: { groups: [string, NavItem[]][]; section?: string; me: Staff }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const { path } = useLocation();
+  useEffect(() => setOpen(null), [path]);
+  return (
+    <header className="tn">
+      <Link to="/" className="sb-logo"><span className="lg">M</span><div><b>Makon</b><small>Админ-панель</small></div></Link>
+      <nav className="tn-nav" onMouseLeave={() => setOpen(null)}>
+        {groups.map(([group, items]) => {
+          const active = items.some(i => i.id === section);
+          if (items.length === 1) {
+            const i = items[0];
+            return <Link key={group} to={pathOf(i.id)} className={'tn-g' + (active ? ' on' : '')}><Icon n={i.icon} s={15} />{i.title}</Link>;
+          }
+          return (
+            <div key={group} className="tn-w" onMouseEnter={() => setOpen(group)}>
+              <button className={'tn-g' + (active ? ' on' : '')} aria-expanded={open === group} onClick={() => setOpen(open === group ? null : group)}>
+                {group}<Icon n="down" s={13} />
+              </button>
+              {open === group && (
+                <div className="tn-pop" role="menu">
+                  {items.map(i => (
+                    <Link key={i.id} to={pathOf(i.id)} className={'tn-it' + (i.id === section ? ' on' : '')}>
+                      <span className="ib"><Icon n={i.icon} s={15} /></span>{i.title}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+      <div className="tn-me">
+        <span className="av b4">{initials(me.name)}</span>
+        <button className="ic sm" onClick={signOut} title="Выйти" aria-label="Выйти"><Icon n="logout" s={15} /></button>
+      </div>
+    </header>
   );
 }
