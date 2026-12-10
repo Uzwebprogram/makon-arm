@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { api, post, qs, type Page } from '../api';
+import { api, img, post, qs, type Page } from '../api';
 import { Link } from '../router';
 import { Dialog, Empty, Icon, Loaded, OWNER_KIND, PageHead, Pager, Pill, Seg, ago, dt, roomsTitle, useAction, useLoad, usd } from '../ui/kit';
 import { REPORT_KIND } from './Listings';
@@ -50,8 +50,8 @@ function ListingQueue({ tab }: { tab: ReactNode }) {
             {data.items.map(l => (
               <div key={l.id} className="card row" style={{ alignItems: 'flex-start', gap: 16 }}>
                 <div className="col" style={{ gap: 6, flex: 'none' }}>
-                  {l.photos[0] ? <img className="thumbimg" style={{ width: 140, height: 104 }} src={l.photos[0]} alt="" /> : <span className="thumbimg" style={{ width: 140, height: 104 }} />}
-                  {l.photos.length > 1 && <div className="row" style={{ gap: 4 }}>{l.photos.slice(1, 4).map(p => <img key={p} className="thumbimg" style={{ width: 44, height: 34 }} src={p} alt="" />)}{l.photos.length > 4 && <span className="xs f3">+{l.photos.length - 4}</span>}</div>}
+                  {l.photos[0] ? <img className="thumbimg" style={{ width: 140, height: 104 }} src={img(l.photos[0])} alt="" /> : <span className="thumbimg" style={{ width: 140, height: 104 }} />}
+                  {l.photos.length > 1 && <div className="row" style={{ gap: 4 }}>{l.photos.slice(1, 4).map(p => <img key={p} className="thumbimg" style={{ width: 44, height: 34 }} src={img(p)} alt="" />)}{l.photos.length > 4 && <span className="xs f3">+{l.photos.length - 4}</span>}</div>}
                 </div>
                 <div className="grow col" style={{ gap: 6 }}>
                   <div className="row wrap">
@@ -125,7 +125,7 @@ function Reports({ tab }: { tab: ReactNode }) {
           <div className="col" style={{ gap: 12 }}>
             {data.items.map(r => (
               <div key={r.id} className="card row" style={{ alignItems: 'flex-start', gap: 16 }}>
-                {r.photo ? <img className="thumbimg" style={{ width: 96, height: 72 }} src={r.photo} alt="" /> : <span className="thumbimg" style={{ width: 96, height: 72 }} />}
+                {r.photo ? <img className="thumbimg" style={{ width: 96, height: 72 }} src={img(r.photo)} alt="" /> : <span className="thumbimg" style={{ width: 96, height: 72 }} />}
                 <div className="grow col" style={{ gap: 6 }}>
                   <div className="row wrap">
                     <Pill kind="dk">{REPORT_KIND[r.kind] ?? r.kind}</Pill>
@@ -202,7 +202,7 @@ function SideCard({ s, older }: { s: Side; older: boolean }) {
   return (
     <div className="card beige col" style={{ gap: 8 }}>
       <div className="row">
-        {s.photo ? <img className="thumbimg" src={s.photo} alt="" /> : <span className="thumbimg" />}
+        {s.photo ? <img className="thumbimg" src={img(s.photo)} alt="" /> : <span className="thumbimg" />}
         <div className="grow">
           <Link to={'/listings/' + s.id} className="link b">#{s.id}</Link> {older && <Pill kind="out">останется</Pill>}
           <div className="xs f3 mono">{s.channel ?? '—'} · {dt(s.first_seen_at)}</div>

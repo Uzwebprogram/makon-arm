@@ -1,6 +1,10 @@
 import { accessToken } from './auth';
+import { mediaUrl } from './lib/media';
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8000';
+export const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8000';
+
+/** Photo address usable in <img src>: API-relative paths (/v1/img/…) get the API base. */
+export const img = (src: string | null | undefined) => mediaUrl(src, BASE);
 
 export class ApiError extends Error {
   status: number;
@@ -25,7 +29,19 @@ export function qs(params: Record<string, string | number | boolean | undefined 
   return s ? '?' + s : '';
 }
 
-export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+/** Identical GETs already on the way share one request (React StrictMode mounts pages twice in development). */
+const inflight = new Map<string, Promise<unknown>>();
+
+export function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  if ((init.method ?? 'GET') !== 'GET') return request<T>(path, init);
+  const hit = inflight.get(path);
+  if (hit) return hit as Promise<T>;
+  const p = request<T>(path, init).finally(() => inflight.delete(path));
+  inflight.set(path, p);
+  return p;
+}
+
+async function request<T>(path: string, init: { method?: string; body?: unknown }): Promise<T> {
   const token = await accessToken();
   const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': 'ru' };
   if (token) headers.Authorization = 'Bearer ' + token;

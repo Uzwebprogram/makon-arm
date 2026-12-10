@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, patch, post, qs, type Page } from '../api';
+import { api, img, patch, post, qs, type Page } from '../api';
 import { hasRole } from '../auth';
 import { Link, navigate, setQuery, useLocation } from '../router';
 import { LISTING_SITES, SITE_COLOR, SITE_LOGO, siteName } from '../sources';
@@ -486,7 +486,7 @@ function Selection() {
                   <div className="g4" style={{ gap: 12 }}>
                     {d.best.slice(0, 8).map(c => (
                       <Link key={c.id} to={c.listing_id ? '/listings/' + c.listing_id : '/parsers?tab=selection'} className="link"><div className="col" style={{ gap: 6 }}>
-                        {c.photo ? <img src={c.photo} alt="" style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', borderRadius: 12, background: 'var(--b1)' }} /> : <span style={{ aspectRatio: '4/3', borderRadius: 12, background: 'var(--b1)' }} />}
+                        {c.photo ? <img src={img(c.photo)} alt="" style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', borderRadius: 12, background: 'var(--b1)' }} /> : <span style={{ aspectRatio: '4/3', borderRadius: 12, background: 'var(--b1)' }} />}
                         <div className="row between"><b>{usd(c.price_usd)}</b><Pill kind="dk">{c.score}</Pill></div>
                         <span className="xs f3 ellipsis">{c.rooms !== null ? roomsTitle(c.rooms) : '—'}{c.area ? `, ${c.area} м²` : ''} · {c.district_name ?? 'район?'}</span>
                         <span className="xs f3">{siteName(c.source)}{c.delta_pct !== null ? ` · ${c.delta_pct > 0 ? '+' : ''}${c.delta_pct}% к рынку` : ''}{c.dup_count ? ` · ещё на ${c.dup_sources.map(s => siteName(s)).join(', ')}` : ''}</span>
@@ -515,7 +515,7 @@ function Selection() {
             <div className="th" style={{ gridTemplateColumns: CAND_COLS }}><span>Фото</span><span>Объявление</span><span>Сайт</span><span>Цена</span><span>К рынку</span><span>Балл</span><span>Итог</span><span>Причина / карточка</span><span /></div>
             {data.items.map(c => (
               <div key={c.id} className="tr" style={{ gridTemplateColumns: CAND_COLS }}>
-                {c.photo ? <img className="thumbimg" src={c.photo} alt="" /> : <span className="thumbimg" />}
+                {c.photo ? <img className="thumbimg" src={img(c.photo)} alt="" /> : <span className="thumbimg" />}
                 <div style={{ minWidth: 0 }}>
                   <b className="sm">{c.rooms !== null ? roomsTitle(c.rooms) : '—'}{c.area ? `, ${c.area} м²` : ''}{c.floor !== null ? `, ${c.floor} эт.` : ''}</b>
                   <div className="xs f3 ellipsis">{c.district_name ?? 'район не определён'} · фото {c.photos}{c.views !== null ? ` · ${c.views} просм.` : ''}{c.owner_kind === 'owner' ? ' · собственник' : c.owner_kind === 'realtor' ? ' · риелтор' : ''}</div>

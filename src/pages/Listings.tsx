@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, patch, post, qs, type Page } from '../api';
+import { api, img, patch, post, qs, type Page } from '../api';
 import { hasRole } from '../auth';
 import { Link, navigate, setQuery, useLocation } from '../router';
 import { LISTING_SITES, siteName } from '../sources';
@@ -67,7 +67,7 @@ export function Listings() {
             <div className="th" style={{ gridTemplateColumns: COLS }}><span>Фото</span><span>Объявление</span><span>Район</span><span>Цена</span><span>К рынку</span><span>Кто</span><span>Статус</span><span>Добавлено</span></div>
             {data.items.map(x => (
               <div key={x.id} className="tr click" style={{ gridTemplateColumns: COLS }} onClick={() => navigate('/listings/' + x.id)}>
-                {x.photos[0] ? <img className="thumbimg" src={x.photos[0]} alt="" /> : <span className="thumbimg" />}
+                {x.photos[0] ? <img className="thumbimg" src={img(x.photos[0])} alt="" /> : <span className="thumbimg" />}
                 <div style={{ minWidth: 0 }}>
                   <b className="sb6">#{x.id} · {roomsTitle(x.rooms)}{x.area ? `, ${x.area} м²` : ''}{x.floor ? `, ${x.floor}/${x.floors ?? '?'} эт.` : ''}</b>
                   <div className="xs f3 ellipsis">{x.landmark ?? 'ориентир не указан'} · {x.channels} канал(а){x.open_reports ? ` · жалоб: ${x.open_reports}` : ''}</div>
@@ -119,7 +119,7 @@ export function ListingCard({ id }: { id: string }) {
           {x.hidden_reason && <div className="alert"><Icon n="info" />Причина: {x.hidden_reason}</div>}
           <div className="g31">
             <div className="col" style={{ gap: 14 }}>
-              {x.photos.length > 0 && <div className="card"><div className="photos">{x.photos.slice(0, 8).map(p => <img key={p} src={p} alt="" />)}</div></div>}
+              {x.photos.length > 0 && <div className="card"><div className="photos">{x.photos.slice(0, 8).map(p => <img key={p} src={img(p)} alt="" />)}</div></div>}
               <div className="card">
                 <CardHead title="Описание" sub="текст после разбора" />
                 <p style={{ lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{x.description || '—'}</p>

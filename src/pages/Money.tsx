@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { api, download, patch, post, qs } from '../api';
+import { api, ApiError, download, patch, post, qs } from '../api';
+import { canWrite } from '../lib/perm';
+import { setQuery, useLocation } from '../router';
 import { Bars, Lines } from '../ui/charts';
-import { CardHead, Dialog, dt, Empty, fullName, Icon, Kpi, Loaded, num, PageHead, Pager, Pill, Seg, Toggle, useAction, useApp, useLoad, toNum } from '../ui/kit';
+import { CardHead, Confirm, Dialog, dt, Empty, FieldErr, fullName, Icon, Kpi, Loaded, num, PageHead, Pager, Pill, Seg, Skeleton, Toggle, useAction, useApp, useLoad, toNum } from '../ui/kit';
 
 /** Сумы: 1 250 000 сум. */
 const sum = (n: number | null | undefined) => (n === null || n === undefined ? '—' : num(Math.round(n)) + ' сум');
@@ -9,6 +11,8 @@ const short = (n: number) => (n >= 1e6 ? (Math.round(n / 1e5) / 10).toString().r
 const METHOD: Record<string, string> = { cash: 'Наличные', transfer: 'Перевод', card: 'Карта', click: 'Click', payme: 'Payme', other: 'Другое' };
 const SUB_STATUS: Record<string, [string, 'dk' | 'bg' | 'mu' | 'out']> = { active: ['Активна', 'dk'], expired: ['Истекла', 'mu'], cancelled: ['Отменена', 'out'] };
 const SUB_SOURCE: Record<string, string> = { manual: 'Оплата', promo: 'Промокод', trial: 'Пробный' };
+/** Status pill of a subscription; an unknown status is shown as it is instead of breaking the page. */
+const subStatus = (s: string): [string, 'dk' | 'bg' | 'mu' | 'out'] => SUB_STATUS[s] ?? [s, 'mu'];
 
 type Plan = { code: string; name: string; audience: string; price_uzs: number; period_days: number; offers_per_day: number | null; features: string[]; sort: number; active: boolean; active_subs: number; realtors: number };
 type Sub = { id: string; account_id: string; plan: string; plan_name: string; price_uzs: number; period_days: number; starts_at: string; ends_at: string; status: string; source: string; promo_code: string | null;
@@ -73,6 +77,7 @@ export function Money() {
 
 function SubRows({ items, onChange }: { items: Sub[]; onChange: () => void }) {
   const { busy, run } = useAction();
+  const [cancel, setCancel] = useState<Sub | null>(null);
   const cols = '1.8fr 1fr .9fr 1.4fr 1fr 1fr .8fr';
   if (!items.length) return null;
   return (
@@ -85,10 +90,13 @@ function SubRows({ items, onChange }: { items: Sub[]; onChange: () => void }) {
           <span className="sm muted">{SUB_SOURCE[s.source] ?? s.source}{s.promo_code ? ' ' + s.promo_code : ''}</span>
           <span className="sm">{dt(s.starts_at, false)} – {dt(s.ends_at, false)}</span>
           <span className="sm">{s.paid_uzs ? sum(s.paid_uzs) : '—'}</span>
-          <span><Pill kind={SUB_STATUS[s.status]?.[1] ?? 'mu'}>{SUB_STATUS[s.status]?.[0] ?? s.status}</Pill></span>
-          <span>{s.status === 'active' && <button className="btn s" disabled={busy} onClick={() => void run(() => post(`/v1/admin/subscriptions/${s.id}/cancel`), 'Подписка отменена').then(ok => ok && onChange())}>Отменить</button>}</span>
+          <span><Pill kind={subStatus(s.status)[1]}>{subStatus(s.status)[0]}</Pill></span>
+          <span>{s.status === 'active' && <button className="btn s" disabled={busy} onClick={() => setCancel(s)}>Отменить</button>}</span>
         </div>
       ))}
+      {cancel && <Confirm title="Отменить подписку?" ok="Отменить подписку" busy={busy} onClose={() => setCancel(null)}
+        text={<>Подписка <b>{cancel.plan_name}</b> риелтора <b>{fullName(cancel)}</b> ({dt(cancel.starts_at, false)} – {dt(cancel.ends_at, false)}) перестанет действовать сразу, тариф вернётся к бесплатному. Платежи не возвращаются автоматически: при необходимости отметьте возврат в «Платежах».</>}
+        onOk={() => void run(() => post(`/v1/admin/subscriptions/${cancel.id}/cancel`), 'Подписка отменена').then(ok => { setCancel(null); if (ok) onChange(); })} />}
     </>
   );
 }
@@ -99,19 +107,29 @@ type Acc = { id: string; first_name: string; last_name: string; username: string
 function AccountPicker({ value, onPick }: { value: Acc | null; onPick: (a: Acc | null) => void }) {
   const [q, setQ] = useState('');
   const [items, setItems] = useState<Acc[]>([]);
+  const [state, setState] = useState<{ loading?: boolean; error?: string }>({});
   useEffect(() => {
-    if (q.trim().length < 2) { setItems([]); return; }
-    const t = setTimeout(() => { api<{ items: Acc[] }>('/v1/admin/clients' + qs({ q: q.trim().replace(/^@/, ''), limit: 8 })).then(r => setItems(r.items), () => setItems([])); }, 250);
-    return () => clearTimeout(t);
+    if (q.trim().length < 2) { setItems([]); setState({}); return; }
+    let alive = true;
+    const t = setTimeout(() => {
+      setState({ loading: true });
+      api<{ items: Acc[] }>('/v1/admin/clients' + qs({ q: q.trim().replace(/^@/, ''), limit: 8 })).then(
+        r => { if (alive) { setItems(r.items); setState({}); } },
+        (e: unknown) => { if (alive) { setItems([]); setState({ error: e instanceof ApiError && e.status === 403 ? 'Нет прав на поиск аккаунтов. Обратитесь к администратору.' : e instanceof ApiError ? e.message : 'Не удалось найти аккаунты' }); } });
+    }, 250);
+    return () => { alive = false; clearTimeout(t); };
   }, [q]);
   if (value) return <div className="note" style={{ justifyContent: 'space-between' }}><span><b>{fullName(value)}</b> <span className="xs f3">{value.username ? '@' + value.username : value.telegram_id}</span></span><button className="btn s" onClick={() => onPick(null)}>Изменить</button></div>;
   return (
     <div className="fl">Аккаунт
-      <input className="inp" autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Имя, @username или Telegram ID" />
-      {items.map(a => <button key={a.id} className="tr" style={{ gridTemplateColumns: '1fr auto', width: '100%', textAlign: 'left' }} onClick={() => onPick(a)}><span className="sm sb6">{fullName(a)}</span><span className="xs f3">{a.username ? '@' + a.username : a.telegram_id} · {a.kind}</span></button>)}
+      <input className={'inp' + (state.error ? ' bad' : '')} autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Имя, @username или Telegram ID" />
+      <FieldErr text={state.error} />
+      {!state.error && !state.loading && q.trim().length >= 2 && !items.length && <span className="xs f3">Никого не нашли</span>}
+      {items.map(a => <button key={a.id} className="tr" style={{ gridTemplateColumns: '1fr auto', width: '100%', textAlign: 'left' }} onClick={() => onPick(a)}><span className="sm sb6">{fullName(a)}</span><span className="xs f3">{a.username ? '@' + a.username : a.telegram_id} · {KIND[a.kind] ?? a.kind}</span></button>)}
     </div>
   );
 }
+const KIND: Record<string, string> = { client: 'клиент', owner: 'хозяин', realtor: 'риелтор' };
 
 function GrantDialog({ onClose, onDone, account }: { onClose: () => void; onDone: () => void; account?: Acc }) {
   const plans = useLoad(() => api<{ items: Plan[] }>('/v1/admin/plans'), []);
@@ -160,20 +178,22 @@ function GrantDialog({ onClose, onDone, account }: { onClose: () => void; onDone
 // ---- Тарифы ----------------------------------------------------------------------------------------
 
 export function Plans() {
+  const { me } = useApp();
+  const writable = canWrite(me.roles, 'plans');
   const [edit, setEdit] = useState<Plan | 'new' | null>(null);
   const load = useLoad(() => api<{ items: Plan[] }>('/v1/admin/plans'), []);
   return (
     <>
-      <PageHead title="Тарифы" sub="Что видит риелтор в мини-приложении и сколько предложений в день на один запрос клиента ему доступно">
-        <button className="btn bp" onClick={() => setEdit('new')}><Icon n="plus" s={15} />Тариф</button>
+      <PageHead title="Тарифы" sub={'Что видит риелтор в мини-приложении и сколько предложений в день на один запрос клиента ему доступно' + (writable ? '' : '. Только просмотр: тарифы меняет роль «Финансы»')}>
+        {writable && <button className="btn bp" onClick={() => setEdit('new')}><Icon n="plus" s={15} />Тариф</button>}
       </PageHead>
       <Loaded load={load} rows={4}>{d => (
         <>
           <div className="g3">
             {d.items.map(p => (
               <div key={p.code} className="card" style={{ opacity: p.active ? 1 : 0.55 }}>
-                <CardHead title={p.name} sub={<span className="mono">{p.code}</span>}><button className="btn s" onClick={() => setEdit(p)}><Icon n="edit" s={14} /></button></CardHead>
-                <div style={{ fontSize: 26, fontWeight: 700 }}>{p.price_uzs ? sum(p.price_uzs) : 'Бесплатно'}</div>
+                <CardHead title={p.name} sub={<span className="mono">{p.code}</span>}>{writable && <button className="btn s" onClick={() => setEdit(p)} aria-label="Изменить тариф"><Icon n="edit" s={14} /></button>}</CardHead>
+                <div style={{ fontSize: 26, fontWeight: 700 }}>{p.price_uzs ? sum(p.price_uzs) : p.code === 'free' ? 'Бесплатно' : 'Цена не задана'}</div>
                 <div className="xs f3">{p.price_uzs ? `за ${p.period_days} дн.` : ''}</div>
                 <ul className="sm" style={{ paddingLeft: 18, lineHeight: 1.7 }}>
                   <li>{p.offers_per_day === null ? 'Предложения по умолчанию' : `${p.offers_per_day} предложений в день на запрос`}</li>
@@ -183,7 +203,7 @@ export function Plans() {
               </div>
             ))}
           </div>
-          {edit && <PlanForm p={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); load.reload(); }} />}
+          {edit && writable && <PlanForm p={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); load.reload(); }} />}
         </>
       )}</Loaded>
     </>
@@ -220,45 +240,49 @@ function PlanForm({ p, onClose, onDone }: { p: Plan | null; onClose: () => void;
 
 // ---- Платежи ---------------------------------------------------------------------------------------
 
+type PayList = { tab: 'payments'; items: Payment[]; next_cursor: string | null; totals?: { paid: number; refunded: number; count: number } };
+type SubList = { tab: 'subs'; items: Sub[]; next_cursor: string | null; totals?: undefined };
 type Payment = { id: string; account_id: string; subscription_id: string | null; amount_uzs: number; method: string; status: string; paid_at: string; reference: string | null; note: string | null;
   created_by_name: string | null; first_name: string; last_name: string; username: string | null; agency: string | null; plan: string | null };
 
 export function Payments() {
-  const [tab, setTab] = useState<'payments' | 'subs'>('payments');
+  const { query } = useLocation();
+  const tab: 'payments' | 'subs' = query.get('tab') === 'subs' ? 'subs' : 'payments';
+  const setTab = (v: 'payments' | 'subs') => { setQuery({ tab: v === 'payments' ? undefined : v }); setCursor(null); };
   const [q, setQ] = useState('');
   const [cursor, setCursor] = useState<string | null>(null);
   const [adding, setAdding] = useState<'payment' | 'sub' | null>(null);
+  const [refund, setRefund] = useState<Payment | null>(null);
   const { toast } = useApp();
   const { busy, run } = useAction();
-  const load = useLoad(() => (tab === 'payments'
-    ? api<{ items: Payment[]; next_cursor: string | null; totals: { paid: number; refunded: number; count: number } }>('/v1/admin/payments' + qs({ q: q.trim() || undefined, cursor }))
-    : api<{ items: Sub[]; next_cursor: string | null }>('/v1/admin/subscriptions' + qs({ q: q.trim() || undefined, cursor })))
-    // the answer carries its tab: while the other tab loads, the old rows must not be drawn with the new columns
-    .then(d => ({ ...d, tab })) as Promise<any>, [tab, q, cursor]);
+  // Each answer carries the tab it was asked for: while the other tab loads, old rows are never drawn as the new kind.
+  const load = useLoad<PayList | SubList>(() => (tab === 'payments'
+    ? api<Omit<PayList, 'tab'>>('/v1/admin/payments' + qs({ q: q.trim() || undefined, cursor })).then(r => ({ ...r, tab: 'payments' as const }))
+    : api<Omit<SubList, 'tab'>>('/v1/admin/subscriptions' + qs({ q: q.trim() || undefined, cursor })).then(r => ({ ...r, tab: 'subs' as const }))), [tab, q, cursor]);
   const cols = '1fr 1.8fr 1fr 1.1fr 1fr 1.2fr .9fr .8fr';
   return (
     <>
       <PageHead title="Платежи" sub="Оплаты, принятые вручную (наличные, перевод, карта), и подписки, оформленные на них">
-        <Seg value={tab} onChange={v => { setTab(v); setCursor(null); }} options={[['payments', 'Платежи'], ['subs', 'Подписки']]} />
+        <Seg value={tab} onChange={setTab} options={[['payments', 'Платежи'], ['subs', 'Подписки']]} />
         <button className="btn" onClick={() => download('/v1/admin/export/payments.csv', 'makon-payments.csv').catch(e => toast(e.message))}><Icon n="download" s={15} />CSV</button>
         <button className="btn bp" onClick={() => setAdding(tab === 'payments' ? 'payment' : 'sub')}><Icon n="plus" s={15} />{tab === 'payments' ? 'Внести платёж' : 'Оформить подписку'}</button>
       </PageHead>
       <div className="card p0">
         <div style={{ padding: '14px 18px' }} className="row between">
           <input className="inp" style={{ maxWidth: 320 }} placeholder="Поиск: имя, @username, номер чека" value={q} onChange={e => { setQ(e.target.value); setCursor(null); }} />
-          {tab === 'payments' && load.data?.totals && <span className="sm">Получено <b>{sum(load.data.totals.paid)}</b>{load.data.totals.refunded ? <span className="f3"> · возвраты {sum(load.data.totals.refunded)}</span> : null}</span>}
+          {tab === 'payments' && load.data?.tab === 'payments' && load.data.totals && <span className="sm">Получено <b>{sum(load.data.totals.paid)}</b>{load.data.totals.refunded ? <span className="f3"> · возвраты {sum(load.data.totals.refunded)}</span> : null}</span>}
         </div>
-        <Loaded load={load} rows={8}>{d => d.tab !== tab ? null : (tab === 'payments' ? (
+        <Loaded load={load} rows={8}>{d => (d.tab !== tab ? <Skeleton rows={8} /> : d.tab === 'payments' ? (
           <>
             <div className="th" style={{ gridTemplateColumns: cols }}><span>Дата</span><span>Плательщик</span><span>Тариф</span><span>Сумма</span><span>Способ</span><span>Чек / ссылка</span><span>Статус</span><span></span></div>
-            {(d.items as Payment[]).map(x => (
+            {d.items.map(x => (
               <div key={x.id} className="tr" style={{ gridTemplateColumns: cols, opacity: x.status === 'refunded' ? 0.55 : 1 }}>
                 <span className="sm">{dt(x.paid_at, false)}</span>
                 <span><b className="sb6">{fullName(x)}</b><div className="xs f3">{x.agency ?? ''}{x.created_by_name ? ` · внёс ${x.created_by_name}` : ''}</div></span>
                 <span className="sm muted">{x.plan ?? '—'}</span><b>{sum(x.amount_uzs)}</b><span className="sm">{METHOD[x.method] ?? x.method}</span>
                 <span className="sm muted">{x.reference ?? '—'}</span>
-                <span><Pill kind={x.status === 'paid' ? 'dk' : 'mu'}>{x.status === 'paid' ? 'Оплачен' : 'Возврат'}</Pill></span>
-                <span>{x.status === 'paid' && <button className="btn s" disabled={busy} onClick={() => void run(() => post(`/v1/admin/payments/${x.id}/refund`), 'Отмечен возврат').then(ok => ok && load.reload())}>Возврат</button>}</span>
+                <span><Pill kind={x.status === 'paid' ? 'dk' : 'mu'}>{x.status === 'paid' ? 'Оплачен' : x.status === 'refunded' ? 'Возврат' : x.status}</Pill></span>
+                <span>{x.status === 'paid' && <button className="btn s" disabled={busy} onClick={() => setRefund(x)}>Возврат</button>}</span>
               </div>
             ))}
             {!d.items.length && <Empty icon="coins" title="Платежей нет" text="Когда риелтор оплатит тариф, оформите подписку с платежом или внесите платёж отдельно." />}
@@ -266,12 +290,15 @@ export function Payments() {
           </>
         ) : (
           <>
-            <SubRows items={d.items as Sub[]} onChange={load.reload} />
+            <SubRows items={d.items} onChange={load.reload} />
             {!d.items.length && <Empty icon="tag" title="Подписок нет" />}
             <Pager data={d} onCursor={setCursor} />
           </>
         ))}</Loaded>
       </div>
+      {refund && <Confirm title="Отметить возврат?" ok="Отметить возврат" busy={busy} onClose={() => setRefund(null)}
+        text={<>Платёж <b>{sum(refund.amount_uzs)}</b> от <b>{fullName(refund)}</b> ({dt(refund.paid_at, false)}) будет отмечен как возвращённый и перестанет учитываться в выручке. Деньги нужно вернуть отдельно: панель их не переводит. Отменить отметку нельзя.</>}
+        onOk={() => void run(() => post(`/v1/admin/payments/${refund.id}/refund`), 'Отмечен возврат').then(ok => { setRefund(null); if (ok) load.reload(); })} />}
       {adding === 'sub' && <GrantDialog onClose={() => setAdding(null)} onDone={() => { setAdding(null); load.reload(); }} />}
       {adding === 'payment' && <PaymentDialog onClose={() => setAdding(null)} onDone={() => { setAdding(null); load.reload(); }} />}
     </>

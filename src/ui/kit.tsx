@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, createContext, useCallback, useContext, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { ApiError } from '../api';
 import type { Staff } from '../auth';
+import { errorField } from '../lib/errors';
 import { P } from './paths';
 
 export function Icon({ n, s = 18, w = 2 }: { n: string; s?: number; w?: number }) {
@@ -46,7 +47,6 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Load<T> {
   return { ...state, reload: () => setN(x => x + 1) };
 }
 
-/** Runs a mutation, shows the API error as a toast, and returns whether it worked. */
 /** Russian names of request fields, so a 400 says which input is wrong. Unknown fields are shown as sent. */
 const FIELD: Record<string, string> = {
   price_usd: 'цена', price: 'цена', area: 'площадь', floor: 'этаж', floors: 'этажность', rooms: 'комнаты', district_id: 'район', commission_pct: 'комиссия',
@@ -74,23 +74,76 @@ export const toNum = (s: string): number | null | string => {
   return Number.isFinite(v) ? v : s;
 };
 
+/**
+ * Runs a mutation, shows the API error as a toast, and returns whether it worked. A validation error
+ * that names a field is also kept, so a form can show it under that field: fieldError('target').
+ */
 export function useAction() {
   const { toast } = useApp();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
   const run = async (fn: () => Promise<unknown>, done?: string): Promise<boolean> => {
     setBusy(true);
+    setError(null);
     try {
       await fn();
       if (done) toast(done);
       return true;
     } catch (e) {
-      toast(e instanceof ApiError ? errorText(e) : 'Ошибка');
+      const err = e instanceof ApiError ? e : new ApiError(0, 'UNKNOWN', 'Ошибка');
+      setError(err);
+      const f = errorField(err);
+      toast(f ? `${err.message}: ${f.text.toLowerCase()}` : err.message);
       return false;
     } finally {
       setBusy(false);
     }
   };
-  return { busy, run };
+  const fieldError = (...names: string[]): string | null => {
+    const f = errorField(error);
+    return f && names.includes(f.field) ? f.text : null;
+  };
+  return { busy, run, error, fieldError, clearError: () => setError(null) };
+}
+
+/** The red line under a form field. */
+export function FieldErr({ text }: { text: string | null | undefined }) {
+  if (!text) return null;
+  return <span className="err" role="alert"><Icon n="alert" s={14} />{text}</span>;
+}
+
+/** «Вы уверены?» before an action that is hard to undo. */
+export function Confirm({ title, text, ok, onOk, onClose, busy }: { title: string; text: ReactNode; ok: string; onOk: () => void; onClose: () => void; busy?: boolean }) {
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <div className="sm muted" style={{ lineHeight: 1.5 }}>{text}</div>
+      <div className="row dlg-acts">
+        <button className="btn" onClick={onClose}>Не сейчас</button>
+        <button className="btn bp" disabled={busy} onClick={onOk} autoFocus>{ok}</button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Instead of a white screen: a friendly message and «Обновить». */
+export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: string; top?: boolean }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error('UI error', error, info.componentStack); }
+  componentDidUpdate(prev: { resetKey?: string }) { if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null }); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    const box = (
+      <div className="card" style={this.props.top ? { maxWidth: 560, width: '100%', color: 'var(--fg)' } : undefined}><div className="empty">
+        <div className="ei"><Icon n="alert" s={28} /></div>
+        <b>Что-то пошло не так</b>
+        <span className="muted sm">Страница не смогла отобразиться. Обновите её; если ошибка повторится, напишите администратору.</span>
+        <span className="xs f3 mono" style={{ maxWidth: 520, wordBreak: 'break-word' }}>{this.state.error.message}</span>
+        <button className="btn bp" onClick={() => window.location.reload()}><Icon n="refresh" s={15} />Обновить</button>
+      </div></div>
+    );
+    return this.props.top ? <div className="center" style={{ padding: 16 }}>{box}</div> : box;
+  }
 }
 
 // ---- layout pieces -------------------------------------------------------------------------------
@@ -229,8 +282,8 @@ export function Pager({ data, onCursor }: { data: Paged; onCursor: (cursor: stri
   );
 }
 
-export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {
-  return <button className={'sw' + (on ? ' on' : '')} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} />;
+export function Switch({ on, onChange, label, disabled, title }: { on: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean; title?: string }) {
+  return <button className={'sw' + (on ? ' on' : '')} role="switch" aria-checked={on} aria-label={label} disabled={disabled} title={title} onClick={() => !disabled && onChange(!on)} />;
 }
 
 /** A switch with its label shown beside it (form fields). */
