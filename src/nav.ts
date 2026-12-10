@@ -22,7 +22,7 @@ export const NAV: [string, NavItem[]][] = [
     { id: 'sources', title: tr('Источники'), icon: 'rss', ready: true, roles: [A] },
     { id: 'parsers', title: tr('Парсеры'), icon: 'globe', ready: true, roles: [A] },
     { id: 'pipeline', title: tr('Конвейер'), icon: 'layers', ready: true, roles: [A] },
-    { id: 'ai', title: tr('ИИ-разбор'), icon: 'cpu', ready: true, roles: [A] },
+    { id: 'ai', title: tr('ИИ: разбор и расходы'), icon: 'cpu', ready: true, roles: [A] },
     { id: 'dicts', title: tr('Справочники'), icon: 'book', ready: true, roles: [A, M] },
   ]],
   ['Люди', [

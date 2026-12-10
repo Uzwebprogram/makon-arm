@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { api, download, post } from '../api';
 import { hasRole } from '../auth';
-import { Bars, Lines } from '../ui/charts';
+import { Bars, C, Lines } from '../ui/charts';
 import { ago, CardHead, Empty, Icon, Kpi, Loaded, num, OWNER_KIND, PageHead, Pill, roomsTitle, Seg, useApp, useLoad, usd } from '../ui/kit';
 import { tr } from '../i18n';
 
@@ -287,6 +287,69 @@ const FIELD: [string, string, (v: unknown) => string][] = [
 ];
 const SKIP: Record<string, string> = { not_a_rental: tr('не похоже на аренду квартиры'), no_price: tr('не найдена цена'), no_rooms: tr('не найдено число комнат'), too_short: tr('слишком короткий текст'), sale_not_in_mvp: tr('это продажа, а не аренда') };
 
+type AiDay = { day: string; feature: string; model: string; calls: number; cache_hits: number; input_tokens: number; output_tokens: number; cache_read_tokens: number; cache_write_tokens: number; cost_usd: number };
+type AiUsage = {
+  days: AiDay[]; month: { feature: string; calls: number; cache_hits: number; cost_usd: number }[];
+  advisor_today: { people: number; messages: number };
+  settings: { advisor_on: number; parse_on: number; per_user_daily: number; daily_budget_usd: number };
+  budget: { daily_usd: number; spent_today_usd: number; month_usd: number };
+  status: { key: boolean; available: boolean; disabled_reason: string | null; advisor_model: string; parse_model: string };
+};
+const FEATURE: Record<string, string> = { advisor: tr('Консультант'), search_parse: tr('Разбор запросов'), extract: tr('Разбор постов') };
+const money = (v: number) => '$' + (v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(2) : v.toFixed(3));
+
+/** Claude spend: per day and feature (tokens and $), today's budget, the month, advisor use. */
+function AiSpend() {
+  const [range, setRange] = useState<'30' | '90'>('30');
+  const load = useLoad(() => api<AiUsage>('/v1/admin/ai/usage?days=' + range), [range]);
+  return (
+    <Loaded load={load} rows={4}>{u => {
+      const byDay = new Map<string, Record<string, number | string>>();
+      for (const d of u.days) {
+        const row = byDay.get(d.day) ?? { day: d.day.slice(8) + '.' + d.day.slice(5, 7), advisor: 0, search_parse: 0, extract: 0 };
+        row[d.feature] = Number(row[d.feature] ?? 0) + d.cost_usd;
+        byDay.set(d.day, row);
+      }
+      const feats = Object.keys(FEATURE);
+      const totals = feats.map(f => {
+        const rows = u.days.filter(d => d.feature === f);
+        const t = (k: keyof AiDay) => rows.reduce((a, x) => a + Number(x[k]), 0);
+        return { f, calls: t('calls'), hits: t('cache_hits'), inp: t('input_tokens'), cached: t('cache_read_tokens'), out: t('output_tokens'), usd: t('cost_usd') };
+      });
+      const calls = totals.reduce((a, x) => a + x.calls, 0), hits = totals.reduce((a, x) => a + x.hits, 0);
+      const off = !u.status.key ? tr('нет ключа ANTHROPIC_API_KEY') : u.status.disabled_reason ? tr('выключен после ошибки: {0}', { '0': u.status.disabled_reason }) : null;
+      return (
+        <>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <CardHead title={tr('Расходы на ИИ')} sub={tr('Claude: консультант в боте и роботе, разбор запросов Радара, разбор постов. Модель {0}', { '0': u.status.advisor_model })} />
+            <Seg value={range} options={[['30', tr('30 дней')], ['90', tr('90 дней')]]} onChange={setRange} />
+          </div>
+          {off && <div className="alert"><Icon n="alert" s={18} /><span>{tr('ИИ не работает: {0}', { '0': off })}</span></div>}
+          <div className="g4">
+            <Kpi dark icon="cpu" label={tr('Сегодня')} value={money(u.budget.spent_today_usd)} note={tr('бюджет {0} в день', { '0': money(u.budget.daily_usd) })} />
+            <Kpi icon="chart" label={tr('С начала месяца')} value={money(u.budget.month_usd)} note={tr('пополнение $100 в месяц')} />
+            <Kpi icon="users" label={tr('Консультант сегодня')} value={num(u.advisor_today.messages)} note={tr('{0} чел., лимит {1} вопросов', { '0': num(u.advisor_today.people), '1': num(u.settings.per_user_daily) })} />
+            <Kpi icon="check" label={tr('Ответов из кэша')} value={pct(hits, calls + hits)} note={tr('повторы бесплатны')} />
+          </div>
+          <div className="card">
+            <CardHead title={tr('Расход по дням, $')} sub={tr('по функциям')} />
+            <Bars data={[...byDay.values()]} x="day" stacked yFmt={money} series={feats.map((f, i) => ({ key: f, name: FEATURE[f], color: [C.ink, C.tan, '#8A8378'][i] }))} />
+          </div>
+          <div className="card p0">
+            <div className="th" style={{ gridTemplateColumns: '1.4fr .8fr .8fr 1fr 1fr .9fr .8fr' }}><span>{tr('Функция')}</span><span>{tr('Вызовы')}</span><span>{tr('Из кэша')}</span><span>{tr('Токены на входе')}</span><span>{tr('из них кэш промпта')}</span><span>{tr('Токены на выходе')}</span><span>$</span></div>
+            {totals.map(x => (
+              <div key={x.f} className="tr" style={{ gridTemplateColumns: '1.4fr .8fr .8fr 1fr 1fr .9fr .8fr' }}>
+                <span>{FEATURE[x.f]}</span><span>{num(x.calls)}</span><span>{num(x.hits)}</span><span>{num(x.inp + x.cached)}</span><span>{num(x.cached)}</span><span>{num(x.out)}</span><b>{money(x.usd)}</b>
+              </div>
+            ))}
+          </div>
+          <span className="muted sm">{tr('Лимиты и бюджет меняются в «Настройках» → ИИ (Claude).')}</span>
+        </>
+      );
+    }}</Loaded>
+  );
+}
+
 export function AiParse() {
   const { toast } = useApp();
   const [text, setText] = useState('');
@@ -300,7 +363,8 @@ export function AiParse() {
   };
   return (
     <>
-      <PageHead title={tr('ИИ-разбор')} sub={tr('Как конвейер понимает посты из каналов: проверка на любом тексте и качество разбора')} />
+      <PageHead title={tr('ИИ: разбор и расходы')} sub={tr('Сколько стоит ИИ, и как конвейер понимает посты из каналов')} />
+      <AiSpend />
       <div className="g2">
         <div className="card col" style={{ gap: 12 }}>
           <CardHead title={tr('Проверить пост')} sub={tr('вставьте текст объявления из Telegram')} />

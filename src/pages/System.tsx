@@ -175,11 +175,13 @@ const SETTING_TITLE: Record<string, [string, string]> = {
   quota: [tr('Квоты предложений'), tr('Сколько предложений в день заявка получает от каждого типа отправителя')],
   radar: [tr('Радар'), tr('Лимит активных заявок и часы дайджеста (Ташкент)')],
   privacy: [tr('Приватность'), tr('Сколько дней хранить телефоны из постов')],
+  ai: [tr('ИИ (Claude)'), tr('Консультант, разбор запросов и дневной бюджет на все функции ИИ')],
 };
 const FIELD_TITLE: Record<string, string> = {
   good_pct: tr('Хорошая цена: ниже рынка на, %'), warn_pct: tr('Подозрительно: ниже рынка на, %'), min_sample: tr('Минимум объявлений для медианы'), radius_km: tr('Радиус, км'),
   owner: tr('Хозяин'), realtor_paid: tr('Риелтор, платный тариф'), realtor_free: tr('Риелтор, бесплатный тариф'),
   max_active_requests: tr('Активных заявок на пользователя'), digest_hours: tr('Часы дайджеста'), phone_retention_days: tr('Хранить телефоны, дней'),
+  advisor_on: tr('Консультант включён (1/0)'), parse_on: tr('ИИ-разбор запросов включён (1/0)'), per_user_daily: tr('Вопросов консультанту на человека в день'), daily_budget_usd: tr('Бюджет ИИ в день, $'),
 };
 
 export function Settings() {
