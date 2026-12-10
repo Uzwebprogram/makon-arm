@@ -4,7 +4,7 @@ import { hasRole } from '../auth';
 import { navigate } from '../router';
 import { CardHead, Dialog, Empty, Icon, Kpi, Loaded, PageHead, Pager, Pill, Switch, ago, dt, num, useAction, useApp, useLoad, usd } from '../ui/kit';
 
-type Run = { id: number; source_id: number | null; handle?: string; started_at: string; finished_at: string | null; posts_in: number; skipped: number; listings_created: number; reposts: number; errors: number; status: string; error_sample: string | null };
+type Run = { id: number; source_id: number | null; handle?: string; started_at: string; finished_at: string | null; posts_in: number; skipped: number; listings_created: number; reposts: number; errors: number; status: string; error_sample: string | null; skip_reasons?: Record<string, number> | null };
 type Source = {
   id: number; handle: string; title: string; lang: string; status: string; poll_minutes: number; last_message_id: number; last_polled_at: string | null; note: string | null;
   last_run: Omit<Run, 'id' | 'source_id'> | null; posts_7d: number; listings_7d: number; skipped_7d: number; runs?: Run[];
@@ -12,6 +12,9 @@ type Source = {
 
 const RUN_STATUS: Record<string, ['dk' | 'bg' | 'out' | 'mu', string]> = { ok: ['dk', 'OK'], partial: ['bg', 'Частично'], failed: ['out', 'Ошибка'], running: ['mu', 'Идёт'] };
 const SRC_STATUS: Record<string, ['dk' | 'bg' | 'mu', string]> = { active: ['dk', 'Активен'], paused: ['bg', 'Пауза'], removed: ['mu', 'Удалён'] };
+const SKIP: Record<string, string> = {
+  too_short: 'короткий пост', sale_not_in_mvp: 'продажа', not_a_rental: 'не аренда', no_rooms: 'нет комнат', no_price: 'нет цены',
+};
 const LANG: Record<string, string> = { uz: 'Узбекский', ru: 'Русский', mixed: 'Смешанный' };
 
 export function Sources() {
@@ -108,11 +111,26 @@ export function SourceCard({ id }: { id: string }) {
                 <span>Последний пост</span><b className="mono">#{s.last_message_id}</b>
                 <span>Заметка</span><b>{s.note ?? '—'}</b>
               </div>
+              <SkipReasons runs={s.runs ?? []} />
             </div>
           </div>
         </>
       )}
     </Loaded>
+  );
+}
+
+/** Why posts were skipped, summed over the runs shown. */
+function SkipReasons({ runs }: { runs: Run[] }) {
+  const sum: Record<string, number> = {};
+  for (const r of runs) for (const [k, n] of Object.entries(r.skip_reasons ?? {})) sum[k] = (sum[k] ?? 0) + n;
+  const rows = Object.entries(sum).sort((a, b) => b[1] - a[1]);
+  if (!rows.length) return null;
+  return (
+    <div className="col" style={{ gap: 8, marginTop: 16 }}>
+      <span className="xs f3">Почему пропущены</span>
+      <div className="row wrap" style={{ gap: 6 }}>{rows.map(([k, n]) => <Pill key={k} kind="out">{SKIP[k] ?? k} · {n}</Pill>)}</div>
+    </div>
   );
 }
 
@@ -123,7 +141,7 @@ function RunsTable({ runs, withSource }: { runs: Run[]; withSource?: boolean }) 
     <div className="card p0 tbl">
       <div className="th" style={{ gridTemplateColumns: COLS }}>{withSource && <span>Канал</span>}<span>Начало</span><span>Посты</span><span>Пропуск</span><span>Новые</span><span>Повторы</span><span>Ошибки</span><span>Статус</span></div>
       {runs.map(r => (
-        <div key={r.id} className="tr" style={{ gridTemplateColumns: COLS }} title={r.error_sample ?? undefined}>
+        <div key={r.id} className="tr" style={{ gridTemplateColumns: COLS }} title={r.error_sample ?? (r.skip_reasons ? Object.entries(r.skip_reasons).map(([k, n]) => `${SKIP[k] ?? k}: ${n}`).join(', ') : undefined)}>
           {withSource && <span className="mono ellipsis">{r.handle ?? '—'}</span>}
           <span className="sm">{dt(r.started_at)}</span><span>{r.posts_in}</span><span>{r.skipped}</span><span>{r.listings_created}</span><span>{r.reposts}</span><span>{r.errors}</span>
           <span><Pill kind={RUN_STATUS[r.status]?.[0] ?? 'mu'}>{RUN_STATUS[r.status]?.[1] ?? r.status}</Pill></span>
