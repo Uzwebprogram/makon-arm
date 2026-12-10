@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, patch, post, qs, type Page } from '../api';
 import { hasRole } from '../auth';
 import { Link, navigate, setQuery, useLocation } from '../router';
+import { LISTING_SITES, siteName } from '../sources';
 import {
   CardHead, Dialog, Empty, Icon, Loaded, OWNER_KIND, PageHead, Pager, Pill, dt, num, roomsTitle, useAction, useApp, useLoad, usd,
 } from '../ui/kit';
@@ -53,7 +54,7 @@ export function Listings() {
           <option value="">Кто сдаёт</option>{Object.entries(OWNER_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <select className="inp s" style={{ width: 140 }} value={f.source} onChange={e => change('source', e.target.value)} aria-label="Источник">
-          <option value="">Все источники</option><option value="telegram">Telegram</option><option value="olx">OLX.uz</option><option value="joymee">Joymee.uz</option><option value="johny">Johny.uz</option>
+          <option value="">Все источники</option>{['telegram', ...LISTING_SITES].map(k => <option key={k} value={k}>{siteName(k)}</option>)}
         </select>
         <select className="inp s" style={{ width: 150 }} value={f.moderation} onChange={e => change('moderation', e.target.value)} aria-label="Модерация">
           <option value="">Модерация</option><option value="pending">На проверке</option><option value="approved">Одобренные</option><option value="rejected">Отклонённые</option>
