@@ -1569,4 +1569,7 @@ export const DICT: Record<string, [string, string]> = {
   "Не проверить": ["Tekshirib bo‘lmadi", "Could not check"],
   "сайт закрыт для сервера или robots.txt": ["sayt serverga yopiq yoki robots.txt", "site blocks the server or robots.txt"],
   "снято на сайте или удалено в канале (ночная проверка)": ["saytda olib tashlangan yoki kanalda o‘chirilgan (tungi tekshiruv)", "removed on the site or deleted in the channel (nightly check)"],
+  "сдано": ["ijaraga berilgan", "rented"],
+  "Архив{0}": ["Arxiv{0}", "Archive{0}"],
+  "Объявления, которые клиенты больше не видят: сданные и снятые с источника. Каждую ночь в 03:00 бот проверяет сайты и каналы; если объявление там удалено, оно попадает сюда. Если оно снова появится на сайте, вернётся в ленту само.": ["Mijozlar endi ko‘rmaydigan e’lonlar: ijaraga berilgan va manbadan olib tashlanganlar. Har kecha 03:00 da bot saytlar va kanallarni tekshiradi; e’lon u yerda o‘chirilgan bo‘lsa, shu yerga tushadi. Saytda yana paydo bo‘lsa, lentaga o‘zi qaytadi.", "Listings clients no longer see: rented and removed at the source. Every night at 03:00 the bot checks the sites and channels; a listing deleted there lands here. If it reappears on the site, it returns to the feed by itself."],
 };

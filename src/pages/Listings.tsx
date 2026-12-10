@@ -32,7 +32,7 @@ function PriceCheckButtons({ id, done }: { id: number; done: () => void }) {
   );
 }
 
-const HIDDEN_REASON: Record<string, string> = { price_rejected: tr('не опубликовано после проверки'), price_check: tr('ждёт проверки'), no_photo: tr('нет фото'), source_removed: tr('снято на сайте или удалено в канале (ночная проверка)') };
+const HIDDEN_REASON: Record<string, string> = { price_rejected: tr('не опубликовано после проверки'), price_check: tr('ждёт проверки'), no_photo: tr('нет фото'), source_removed: tr('снято на сайте или удалено в канале (ночная проверка)'), rented: tr('сдано') };
 /** Why a collected listing waits in «Не опубликованы для клиентов». */
 const REVIEW_REASON: Record<string, string> = { cheap: tr('Слишком дешёво'), no_photo: tr('Нет фото'), no_area: tr('Нет площади'), no_floor: tr('Нет этажа') };
 const reviewText = (r?: string[]) => (r?.length ? r : ['cheap']).map(x => (REVIEW_REASON[x] ?? x).toLowerCase()).join(', ');
@@ -53,25 +53,29 @@ export function Listings() {
   const districts = useDistricts();
   const f = { q: query.get('q') ?? '', status: query.get('status') ?? '', district_id: query.get('district_id') ?? '', owner_kind: query.get('owner_kind') ?? '', rooms: query.get('rooms') ?? '', suspicious: query.get('suspicious') ?? '', source: query.get('source') ?? '', moderation: query.get('moderation') ?? '', own: query.get('own') ?? '', price_check: query.get('price_check') ?? '' };
   const held = f.price_check === 'pending';
+  const archive = f.status === 'archived';
   const [cursor, setCursor] = useState<string | null>(null);
   const [text, setText] = useState(f.q);
-  const load = useLoad(() => api<Page<Row> & { price_pending?: number }>('/v1/admin/listings' + qs({ ...f, cursor })), [query.toString(), cursor]);
+  const load = useLoad(() => api<Page<Row> & { price_pending?: number; archived?: number }>('/v1/admin/listings' + qs({ ...f, cursor })), [query.toString(), cursor]);
   const change = (k: string, v: string) => { setCursor(null); setQuery({ [k]: v || undefined }); };
+  const tab = (price_check?: string, status?: string) => { setCursor(null); setQuery({ price_check, status }); };
 
   return (
     <>
       <PageHead title={tr('Объявления')} sub={load.data?.total !== undefined ? tr('Всего в базе: {0}', { '0': num(load.data.total) }) : tr('Все карточки, собранные из каналов')} />
       <div className="tabs" style={{ marginBottom: 12 }}>
-        <button className={held ? '' : 'on'} onClick={() => change('price_check', '')}>{tr('Все объявления')}</button>
-        <button className={held ? 'on' : ''} onClick={() => change('price_check', 'pending')}>{tr('Не опубликованы для клиентов{0}', { '0': load.data?.price_pending ? ` (${num(load.data.price_pending)})` : '' })}</button>
+        <button className={held || archive ? '' : 'on'} onClick={() => tab()}>{tr('Все объявления')}</button>
+        <button className={held ? 'on' : ''} onClick={() => tab('pending')}>{tr('Не опубликованы для клиентов{0}', { '0': load.data?.price_pending ? ` (${num(load.data.price_pending)})` : '' })}</button>
+        <button className={archive ? 'on' : ''} onClick={() => tab(undefined, 'archived')}>{tr('Архив{0}', { '0': load.data?.archived ? ` (${num(load.data.archived)})` : '' })}</button>
       </div>
+      {archive && <div className="alert" style={{ marginBottom: 12 }}><Icon n="info" />{tr('Объявления, которые клиенты больше не видят: сданные и снятые с источника. Каждую ночь в 03:00 бот проверяет сайты и каналы; если объявление там удалено, оно попадает сюда. Если оно снова появится на сайте, вернётся в ленту само.')}</div>}
       {held && <div className="alert" style={{ marginBottom: 12 }}><Icon n="info" />{tr('Цена намного ниже обычной, поэтому клиенты эти объявления не видят. Проверьте текст: если всё в порядке, нажмите «Опубликовать». Объявления о подселении («1 ta qiz olinadi», «ищем соседку») публикуются сами, с пометкой «цена за место».')}</div>}
       <div className="card row wrap" style={{ padding: 12 }}>
         <form className="grow" style={{ minWidth: 220 }} onSubmit={e => { e.preventDefault(); change('q', text.trim()); }}>
           <label className="inp s"><Icon n="search" s={15} /><input style={{ border: 0, outline: 0, flex: 1, background: 'none' }} placeholder={tr('ID или текст объявления')} value={text} onChange={e => setText(e.target.value)} /></label>
         </form>
         <select className="inp s" style={{ width: 150 }} value={f.status} onChange={e => change('status', e.target.value)} aria-label={tr('Статус')}>
-          <option value="">{tr('Все статусы')}</option><option value="active">{tr('Активные')}</option><option value="hidden">{tr('Скрытые')}</option><option value="archived">{tr('Архив')}</option>
+          <option value="">{tr('Все статусы')}</option><option value="active">{tr('Активные')}</option><option value="hidden">{tr('Скрытые')}</option>
         </select>
         <select className="inp s" style={{ width: 170 }} value={f.district_id} onChange={e => change('district_id', e.target.value)} aria-label={tr('Район')}>
           <option value="">{tr('Все районы')}</option>{districts.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -103,6 +107,7 @@ export function Listings() {
                   <div className="xs f3 ellipsis">{tr('{0}{1} · {channels} канал(а){3}', { '0': x.shared ? tr('Подселение, цена за место · ') : '', '1': x.landmark ?? tr('ориентир не указан'), channels: x.channels, '3': x.open_reports ? tr(' · жалоб: {open_reports}', { open_reports: x.open_reports }) : '' })}</div>
                   {held && <ReviewReasons r={x.review_reasons} />}
                   {held && x.text_preview && <div className="xs ellipsis" style={{ marginTop: 2 }}>{x.text_preview}</div>}
+                  {archive && x.hidden_reason && <div className="xs" style={{ marginTop: 2 }}>{tr('Причина:')} {HIDDEN_REASON[x.hidden_reason] ?? x.hidden_reason}</div>}
                 </div>
                 <span>{x.district_name ?? '—'}</span>
                 <b>{usd(x.price_usd)}</b>
