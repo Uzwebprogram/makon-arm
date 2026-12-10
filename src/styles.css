@@ -134,6 +134,7 @@ textarea.inp{height:auto;padding:10px 12px;line-height:1.5;resize:none}
 .lg-it i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .legend2{display:flex;gap:14px;flex-wrap:wrap}
 .kv2{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;font-size:13px}
+.kv3{display:grid;grid-template-columns:1fr 70px 70px;gap:8px 12px;font-size:13px}
 .kv2 span{color:var(--fg3)}.kv2 b{font-weight:600}
 .feed{display:flex;flex-direction:column}
 .feed>div{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.45}
