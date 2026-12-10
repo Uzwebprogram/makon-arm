@@ -47,6 +47,33 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Load<T> {
 }
 
 /** Runs a mutation, shows the API error as a toast, and returns whether it worked. */
+/** Russian names of request fields, so a 400 says which input is wrong. Unknown fields are shown as sent. */
+const FIELD: Record<string, string> = {
+  price_usd: 'цена', price: 'цена', area: 'площадь', floor: 'этаж', floors: 'этажность', rooms: 'комнаты', district_id: 'район', commission_pct: 'комиссия',
+  phone: 'телефон', photo: 'фото', photo_url: 'фото', url: 'ссылка', site: 'сайт', cover: 'обложка', target: 'ссылка', title: 'название', name: 'название',
+  slug: 'код (латиница)', handle: 'канал', poll_minutes: 'интервал опроса', min_score: 'минимальный балл', max_over_pct: 'дороже рынка', max_under_pct: 'дешевле рынка',
+  min_photos: 'минимум фото', interval_minutes: 'интервал', max_pages: 'страниц', delay_ms: 'пауза', at: 'время отправки', text: 'текст', body: 'текст',
+  starts_at: 'начало', ends_at: 'конец', amount_uzs: 'сумма', period_days: 'период', limit: 'лимит', cost: 'стоимость', weight: 'доля', value: 'значение',
+  flats_total: 'квартир', floors_total: 'этажность', price_from: 'цена от', price_to: 'цена до',
+};
+const REASON: Record<string, string> = { past: 'это время уже прошло', before_start: 'конец раньше начала', uz_mobile: 'нужен узбекский номер +998 и 9 цифр', https: 'нужна ссылка https://', taken: 'уже занят', required: 'обязательное поле', above_floors: 'этаж выше этажности дома', range: 'вне допустимого диапазона', empty: 'ничего не изменено' };
+
+/** Server message plus the field (and why) when the server names it. */
+export function errorText(e: ApiError): string {
+  const field = typeof e.details?.field === 'string' ? e.details.field : null;
+  if (!field || e.status >= 500 || field === 'body') return e.message;
+  const reason = typeof e.details.reason === 'string' ? REASON[e.details.reason] ?? null : null;
+  return `${e.message}: ${FIELD[field] ?? field}${reason ? ` — ${reason}` : ''}`;
+}
+
+/** Text of a number input: '' is "not given"; a comma works as the decimal point; anything else is sent as typed so the server names the bad field. */
+export const toNum = (s: string): number | null | string => {
+  const t = s.trim().replace(/\s/g, '').replace(',', '.');
+  if (t === '') return null;
+  const v = Number(t);
+  return Number.isFinite(v) ? v : s;
+};
+
 export function useAction() {
   const { toast } = useApp();
   const [busy, setBusy] = useState(false);
@@ -57,7 +84,7 @@ export function useAction() {
       if (done) toast(done);
       return true;
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : 'Ошибка');
+      toast(e instanceof ApiError ? errorText(e) : 'Ошибка');
       return false;
     } finally {
       setBusy(false);

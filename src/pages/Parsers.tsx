@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, patch, post, qs, type Page } from '../api';
 import { hasRole } from '../auth';
 import { Link, navigate, setQuery, useLocation } from '../router';
-import { SITE_COLOR, SITE_LOGO, SITE_NAME, siteName } from '../sources';
+import { LISTING_SITES, SITE_COLOR, SITE_LOGO, siteName } from '../sources';
 import { Bars } from '../ui/charts';
 import { CardHead, Dialog, Empty, Icon, Kpi, Loaded, PageHead, Pager, Pill, Seg, Toggle, ago, dt, num, roomsTitle, useAction, useApp, useLoad, usd, type Load } from '../ui/kit';
 
@@ -377,7 +377,9 @@ export function ParserRun({ id }: { id: string }) {
                     <span className="sm">{x.rooms === null ? '—' : roomsTitle(x.rooms)}</span>
                     <span className="sm">{usd(x.price_usd)}</span>
                     <span><Pill kind={OUTCOME[x.outcome]?.[0] ?? 'mu'}>{OUTCOME[x.outcome]?.[1] ?? x.outcome}</Pill></span>
-                    <span className="xs ellipsis" title={x.reason ?? undefined}>{x.listing_id ? <Link to={'/listings/' + x.listing_id} className="link">карточка #{x.listing_id}</Link> : <span className="f3">{x.reason ?? '—'}</span>}</span>
+                    <span className="xs ellipsis" title={x.reason ?? undefined}>{x.listing_id ? <Link to={'/listings/' + x.listing_id} className="link">карточка #{x.listing_id}</Link>
+                      : x.outcome === 'queued' ? <Link to={`/parsers?tab=selection&source=${r.site ?? ''}`} className="link">итог — во вкладке «Отбор»</Link>
+                      : <span className="f3">{x.reason ?? '—'}</span>}</span>
                     <span className="xs">{x.url ? <a className="link" href={x.url} target="_blank" rel="noreferrer noopener">открыть <Icon n="link" s={12} /></a> : '—'}</span>
                   </div>
                 ))}
@@ -413,7 +415,7 @@ const CAND: Record<Cand['status'], ['dk' | 'bg' | 'out' | 'mu' | 'tn', string]> 
 function Selection() {
   const { query } = useLocation();
   const { me } = useApp();
-  const mod = hasRole(me, ['MODERATOR']);
+  const mod = hasRole(me, ['ANALYST', 'MODERATOR']);
   const f = { status: query.get('cstatus') ?? '', source: query.get('source') ?? '' };
   const [cursor, setCursor] = useState<string | null>(null);
   const load = useLoad(() => api<SelData>('/v1/admin/selection'), []);
@@ -453,7 +455,7 @@ function Selection() {
                   <CardHead title="Цены по сайтам" sub="медиана аренды за 30 дней, $ в месяц · в скобках — сколько объявлений" />
                   {rooms.length === 0 ? <Empty icon="chart" title="Пока нет данных" text="Появятся после первых запусков." /> : (
                     <div className="tbl">
-                      <div className="th" style={{ gridTemplateColumns: `1fr repeat(${sources.length}, 1fr)` }}><span>Комнат</span>{sources.map(s => <span key={s}>{SITE_NAME[s] ?? s}</span>)}</div>
+                      <div className="th" style={{ gridTemplateColumns: `1fr repeat(${sources.length}, 1fr)` }}><span>Комнат</span>{sources.map(s => <span key={s}>{siteName(s)}</span>)}</div>
                       {rooms.map(r => {
                         const vals = sources.map(s => cell(s, r)?.median ?? null).filter((v): v is number => v !== null);
                         const min = vals.length > 1 ? Math.min(...vals) : null;
@@ -487,7 +489,7 @@ function Selection() {
                         {c.photo ? <img src={c.photo} alt="" style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', borderRadius: 12, background: 'var(--b1)' }} /> : <span style={{ aspectRatio: '4/3', borderRadius: 12, background: 'var(--b1)' }} />}
                         <div className="row between"><b>{usd(c.price_usd)}</b><Pill kind="dk">{c.score}</Pill></div>
                         <span className="xs f3 ellipsis">{c.rooms !== null ? roomsTitle(c.rooms) : '—'}{c.area ? `, ${c.area} м²` : ''} · {c.district_name ?? 'район?'}</span>
-                        <span className="xs f3">{SITE_NAME[c.source] ?? c.source}{c.delta_pct !== null ? ` · ${c.delta_pct > 0 ? '+' : ''}${c.delta_pct}% к рынку` : ''}{c.dup_count ? ` · ещё на ${c.dup_sources.map(s => SITE_NAME[s] ?? s).join(', ')}` : ''}</span>
+                        <span className="xs f3">{siteName(c.source)}{c.delta_pct !== null ? ` · ${c.delta_pct > 0 ? '+' : ''}${c.delta_pct}% к рынку` : ''}{c.dup_count ? ` · ещё на ${c.dup_sources.map(s => siteName(s)).join(', ')}` : ''}</span>
                       </div></Link>
                     ))}
                   </div>
@@ -503,7 +505,7 @@ function Selection() {
           <Seg value={f.status} onChange={v => { setCursor(null); setQuery({ cstatus: v || undefined }); }}
             options={[['', 'Все'], ['published', 'В каталоге'], ['rejected', 'Отклонено'], ['duplicate', 'Дубли'], ['suspect', 'Похожие'], ['pending', 'Ждут']]} />
           <select className="inp s" style={{ width: 150 }} value={f.source} onChange={e => { setCursor(null); setQuery({ source: e.target.value || undefined }); }} aria-label="Сайт">
-            <option value="">Все сайты</option>{Object.entries(SITE_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <option value="">Все сайты</option>{LISTING_SITES.map(k => <option key={k} value={k}>{siteName(k)}</option>)}
           </select>
         </div>
       </div>
@@ -518,7 +520,7 @@ function Selection() {
                   <b className="sm">{c.rooms !== null ? roomsTitle(c.rooms) : '—'}{c.area ? `, ${c.area} м²` : ''}{c.floor !== null ? `, ${c.floor} эт.` : ''}</b>
                   <div className="xs f3 ellipsis">{c.district_name ?? 'район не определён'} · фото {c.photos}{c.views !== null ? ` · ${c.views} просм.` : ''}{c.owner_kind === 'owner' ? ' · собственник' : c.owner_kind === 'realtor' ? ' · риелтор' : ''}</div>
                 </div>
-                <span className="sm">{c.url ? <a className="link" href={c.url} target="_blank" rel="noreferrer noopener">{SITE_NAME[c.source] ?? c.source} <Icon n="link" s={12} /></a> : SITE_NAME[c.source] ?? c.source}</span>
+                <span className="sm">{c.url ? <a className="link" href={c.url} target="_blank" rel="noreferrer noopener">{siteName(c.source)} <Icon n="link" s={12} /></a> : siteName(c.source)}</span>
                 <b className="sm">{usd(c.price_usd)}</b>
                 <span className="sm">{c.delta_pct === null ? '—' : `${c.delta_pct > 0 ? '+' : ''}${c.delta_pct}%`}{c.market_usd ? <span className="xs f3"> · {usd(c.market_usd)}</span> : null}</span>
                 <span>{c.score === null ? '—' : <Pill kind={c.score >= 70 ? 'dk' : c.score >= 45 ? 'bg' : 'mu'}>{c.score}</Pill>}</span>
@@ -573,6 +575,7 @@ type Side = {
   photo?: string | null; snippet?: string | null; posted_at?: string | null;
 };
 type Suspect = Cand & { match: Side };
+type Thresholds = { duplicate: number; suspect: number; max_area_diff: number; max_km: number };
 
 /** One flat of a compared pair; values that differ from the other side are marked. */
 function FlatSide({ x, other, title }: { x: Side; other: Side; title: string }) {
@@ -607,14 +610,14 @@ function FlatSide({ x, other, title }: { x: Side; other: Side; title: string }) 
 function SuspectCard({ c, onDone }: { c: Suspect; onDone: () => void }) {
   const { me } = useApp();
   const { busy, run } = useAction();
-  const mod = hasRole(me, ['MODERATOR']);
+  const mod = hasRole(me, ['ANALYST', 'MODERATOR']);
   const resolve = (same: boolean) => run(() => post(`/v1/admin/selection/candidates/${c.id}/resolve`, { same }), same ? 'Отмечено как дубль' : 'Разные квартиры: объявление пошло в отбор').then(ok => ok && onDone());
   const self: Side = { kind: 'candidate', ...c };
   return (
     <div className="card col" style={{ gap: 14 }}>
       <div className="row between wrap" style={{ gap: 8 }}>
         <div className="row wrap" style={{ gap: 6 }}>
-          <Pill kind={(c.dup_score ?? 0) >= 50 ? 'dk' : 'bg'}>Сходство {c.dup_score ?? '—'}%</Pill>
+          <Pill kind="bg">Сходство {c.dup_score ?? '—'}%</Pill>
           {c.dup_reasons.map(r => <span key={r} className="chip" style={r.includes('отличается') ? { color: 'var(--bad)' } : undefined}>{r}</span>)}
         </div>
         {mod && (
@@ -626,7 +629,9 @@ function SuspectCard({ c, onDone }: { c: Suspect; onDone: () => void }) {
       </div>
       <div className="g2" style={{ gap: 18 }}>
         <FlatSide x={self} other={c.match} title="Новое объявление" />
-        <FlatSide x={c.match} other={self} title={c.match.kind === 'listing' ? 'Уже в каталоге' : 'Уже отобрано'} />
+        {c.match.price_usd === undefined
+          ? <div className="col" style={{ justifyContent: 'center' }}><Empty icon="inbox" title="Второго объявления уже нет" text="Его сняли с сайта или удалили из базы: решайте по первому." /></div>
+          : <FlatSide x={c.match} other={self} title={c.match.kind === 'listing' ? 'Уже в каталоге' : 'Уже отобрано'} />}
       </div>
     </div>
   );
@@ -635,17 +640,17 @@ function SuspectCard({ c, onDone }: { c: Suspect; onDone: () => void }) {
 function Dups() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [dcursor, setDcursor] = useState<string | null>(null);
-  const sus = useLoad(() => api<Page<Suspect>>('/v1/admin/selection/suspects' + qs({ cursor })), [cursor]);
+  const sus = useLoad(() => api<Page<Suspect> & { thresholds: Thresholds }>('/v1/admin/selection/suspects' + qs({ cursor })), [cursor]);
   const dups = useLoad(() => api<Page<Cand>>('/v1/admin/selection/candidates' + qs({ status: 'duplicate', cursor: dcursor })), [dcursor]);
   const reload = () => { sus.reload(); dups.reload(); };
   const COLS = '1fr 1.6fr .8fr .7fr 2fr 1fr';
   return (
     <>
-      <PageHead title="Парсеры" sub="Дубли: одна и та же квартира на нескольких сайтах. Уверенные дубли отсекаются сами, похожие ждут решения модератора">
+      <PageHead title="Парсеры" sub="Дубли: одна и та же квартира на нескольких сайтах. Уверенные дубли отсекаются сами, похожие ждут решения сотрудника">
         <Tabs tab="dups" />
         <button className="btn" onClick={reload}><Icon n="refresh" s={15} />Обновить</button>
       </PageHead>
-      <div className="note sm"><Icon n="info" s={16} /><span>Как сравниваем: разные комнаты, район, этаж, этажность, площадь больше чем на 5 м² или точки дальше 3 км — точно разные квартиры. Остальное складывается в балл: тот же телефон, тот же текст на другом сайте, та же точка на карте, площадь, этаж, цена. От 60% — дубль, от 30% — на проверку сюда.</span></div>
+      {sus.data && <div className="note sm"><Icon n="info" s={16} /><span>Как сравниваем: разные комнаты, район, этаж, этажность, площадь больше чем на {sus.data.thresholds.max_area_diff} м² или точки дальше {sus.data.thresholds.max_km} км — точно разные квартиры. Остальное складывается в балл: тот же телефон, тот же текст на другом сайте, та же точка на карте, площадь, этаж, цена. От {sus.data.thresholds.duplicate}% — дубль, от {sus.data.thresholds.suspect}% — на проверку сюда.</span></div>}
       <Loaded load={sus}>
         {data => (
           <>

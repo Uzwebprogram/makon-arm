@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, download, patch, post, qs } from '../api';
 import { Bars, Lines } from '../ui/charts';
-import { CardHead, Dialog, dt, Empty, fullName, Icon, Kpi, Loaded, num, PageHead, Pager, Pill, Seg, Toggle, useAction, useApp, useLoad } from '../ui/kit';
+import { CardHead, Dialog, dt, Empty, fullName, Icon, Kpi, Loaded, num, PageHead, Pager, Pill, Seg, Toggle, useAction, useApp, useLoad, toNum } from '../ui/kit';
 
 /** Сумы: 1 250 000 сум. */
 const sum = (n: number | null | undefined) => (n === null || n === undefined ? '—' : num(Math.round(n)) + ' сум');
@@ -85,7 +85,7 @@ function SubRows({ items, onChange }: { items: Sub[]; onChange: () => void }) {
           <span className="sm muted">{SUB_SOURCE[s.source] ?? s.source}{s.promo_code ? ' ' + s.promo_code : ''}</span>
           <span className="sm">{dt(s.starts_at, false)} – {dt(s.ends_at, false)}</span>
           <span className="sm">{s.paid_uzs ? sum(s.paid_uzs) : '—'}</span>
-          <span><Pill kind={SUB_STATUS[s.status][1]}>{SUB_STATUS[s.status][0]}</Pill></span>
+          <span><Pill kind={SUB_STATUS[s.status]?.[1] ?? 'mu'}>{SUB_STATUS[s.status]?.[0] ?? s.status}</Pill></span>
           <span>{s.status === 'active' && <button className="btn s" disabled={busy} onClick={() => void run(() => post(`/v1/admin/subscriptions/${s.id}/cancel`), 'Подписка отменена').then(ok => ok && onChange())}>Отменить</button>}</span>
         </div>
       ))}
@@ -194,7 +194,7 @@ function PlanForm({ p, onClose, onDone }: { p: Plan | null; onClose: () => void;
   const [f, setF] = useState({ code: p?.code ?? '', name: p?.name ?? '', price: String(p?.price_uzs ?? ''), period: String(p?.period_days ?? 30), offers: p?.offers_per_day === null || p?.offers_per_day === undefined ? '' : String(p.offers_per_day),
     features: (p?.features ?? []).join('\n'), sort: String(p?.sort ?? 0), active: p?.active ?? true });
   const { busy, run } = useAction();
-  const body = { name: f.name.trim(), price_uzs: Number(f.price) || 0, period_days: Number(f.period) || 30, offers_per_day: f.offers.trim() ? Number(f.offers) : null,
+  const body = { name: f.name.trim(), price_uzs: toNum(f.price), period_days: toNum(f.period), offers_per_day: f.offers.trim() ? toNum(f.offers) : null,
     features: f.features.split('\n').map(s => s.trim()).filter(Boolean), sort: Number(f.sort) || 0 };
   const save = () => run(() => (p ? patch('/v1/admin/plans/' + p.code, { ...body, active: f.active })
     : post('/v1/admin/plans', { ...Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null)), code: f.code.trim() })), 'Тариф сохранён').then(ok => ok && onDone());
@@ -232,7 +232,9 @@ export function Payments() {
   const { busy, run } = useAction();
   const load = useLoad(() => (tab === 'payments'
     ? api<{ items: Payment[]; next_cursor: string | null; totals: { paid: number; refunded: number; count: number } }>('/v1/admin/payments' + qs({ q: q.trim() || undefined, cursor }))
-    : api<{ items: Sub[]; next_cursor: string | null }>('/v1/admin/subscriptions' + qs({ q: q.trim() || undefined, cursor }))) as Promise<any>, [tab, q, cursor]);
+    : api<{ items: Sub[]; next_cursor: string | null }>('/v1/admin/subscriptions' + qs({ q: q.trim() || undefined, cursor })))
+    // the answer carries its tab: while the other tab loads, the old rows must not be drawn with the new columns
+    .then(d => ({ ...d, tab })) as Promise<any>, [tab, q, cursor]);
   const cols = '1fr 1.8fr 1fr 1.1fr 1fr 1.2fr .9fr .8fr';
   return (
     <>
@@ -246,7 +248,7 @@ export function Payments() {
           <input className="inp" style={{ maxWidth: 320 }} placeholder="Поиск: имя, @username, номер чека" value={q} onChange={e => { setQ(e.target.value); setCursor(null); }} />
           {tab === 'payments' && load.data?.totals && <span className="sm">Получено <b>{sum(load.data.totals.paid)}</b>{load.data.totals.refunded ? <span className="f3"> · возвраты {sum(load.data.totals.refunded)}</span> : null}</span>}
         </div>
-        <Loaded load={load} rows={8}>{d => (tab === 'payments' ? (
+        <Loaded load={load} rows={8}>{d => d.tab !== tab ? null : (tab === 'payments' ? (
           <>
             <div className="th" style={{ gridTemplateColumns: cols }}><span>Дата</span><span>Плательщик</span><span>Тариф</span><span>Сумма</span><span>Способ</span><span>Чек / ссылка</span><span>Статус</span><span></span></div>
             {(d.items as Payment[]).map(x => (
@@ -281,7 +283,7 @@ function PaymentDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
   const [f, setF] = useState({ amount: '', method: 'transfer', reference: '', paid_at: new Date().toISOString().slice(0, 10), note: '', sub: '' });
   const subs = useLoad(() => (acc ? api<{ items: Sub[] }>('/v1/admin/subscriptions' + qs({ account_id: acc.id })) : Promise.resolve({ items: [] as Sub[] })), [acc?.id]);
   const { busy, run } = useAction();
-  const save = () => run(() => post('/v1/admin/payments', { account_id: acc!.id, amount_uzs: Number(f.amount), method: f.method, paid_at: f.paid_at,
+  const save = () => run(() => post('/v1/admin/payments', { account_id: acc!.id, amount_uzs: toNum(f.amount), method: f.method, paid_at: f.paid_at,
     ...(f.reference.trim() ? { reference: f.reference.trim() } : {}), ...(f.note.trim() ? { note: f.note.trim() } : {}), ...(f.sub ? { subscription_id: f.sub } : {}) }), 'Платёж внесён').then(ok => ok && onDone());
   return (
     <Dialog title="Внести платёж" onClose={onClose}>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, patch, post, put, qs, type Page } from '../api';
 import { Link } from '../router';
-import { CardHead, Dialog, Empty, Icon, Loaded, PageHead, Pager, Pill, Seg, ago, dt, useAction, useLoad } from '../ui/kit';
+import { CardHead, Dialog, Empty, Icon, Loaded, PageHead, Pager, Pill, Seg, ago, dt, useAction, useLoad, useApp } from '../ui/kit';
 
 type Ticket = { id: number; account_id: string; topic: string; subject: string; status: string; assignee: string | null; created_at: string; updated_at: string; last_message?: string; messages?: number };
 type Thread = Ticket & { messages: { id: number; author: 'client' | 'staff'; author_id: string; body: string; created_at: string }[] };
@@ -46,8 +46,12 @@ function TicketThread({ id, onChanged }: { id: number; onChanged: () => void }) 
   const load = useLoad(() => api<Thread>('/v1/admin/tickets/' + id), [id]);
   const [body, setBody] = useState('');
   const { busy, run } = useAction();
-  const reply = (close: boolean) => run(() => post(`/v1/admin/tickets/${id}/reply`, { body: body.trim(), close }), close ? 'Ответ отправлен, обращение закрыто' : 'Ответ отправлен')
-    .then(ok => { if (ok) { setBody(''); load.reload(); onChanged(); } });
+  const { toast } = useApp();
+  const reply = (close: boolean) => run(async () => {
+    const r = await post<{ id: number; delivered: boolean }>(`/v1/admin/tickets/${id}/reply`, { body: body.trim(), close });
+    const where = r.delivered ? 'клиент получил его в Telegram' : 'сохранён, но в Telegram не ушёл (бот недоступен или клиент его заблокировал)';
+    toast(`Ответ ${where}${close ? ' · обращение закрыто' : ''}`);
+  }).then(ok => { if (ok) { setBody(''); load.reload(); onChanged(); } });
   return (
     <Loaded load={load}>
       {t => (
