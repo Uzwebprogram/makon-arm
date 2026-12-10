@@ -3,6 +3,7 @@ import { ApiError } from '../api';
 import type { Staff } from '../auth';
 import { errorField } from '../lib/errors';
 import { P } from './paths';
+import { getLang, LANGS, locale, setLang, tr, type Lang } from '../i18n';
 
 export function Icon({ n, s = 18, w = 2 }: { n: string; s?: number; w?: number }) {
   return (
@@ -49,14 +50,14 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): Load<T> {
 
 /** Russian names of request fields, so a 400 says which input is wrong. Unknown fields are shown as sent. */
 const FIELD: Record<string, string> = {
-  price_usd: 'цена', price: 'цена', area: 'площадь', floor: 'этаж', floors: 'этажность', rooms: 'комнаты', district_id: 'район', commission_pct: 'комиссия',
-  phone: 'телефон', photo: 'фото', photo_url: 'фото', url: 'ссылка', site: 'сайт', cover: 'обложка', target: 'ссылка', title: 'название', name: 'название',
-  slug: 'код (латиница)', handle: 'канал', poll_minutes: 'интервал опроса', min_score: 'минимальный балл', max_over_pct: 'дороже рынка', max_under_pct: 'дешевле рынка',
-  min_photos: 'минимум фото', interval_minutes: 'интервал', max_pages: 'страниц', delay_ms: 'пауза', at: 'время отправки', text: 'текст', body: 'текст',
-  starts_at: 'начало', ends_at: 'конец', amount_uzs: 'сумма', period_days: 'период', limit: 'лимит', cost: 'стоимость', weight: 'доля', value: 'значение',
-  flats_total: 'квартир', floors_total: 'этажность', price_from: 'цена от', price_to: 'цена до',
+  price_usd: tr('цена'), price: tr('цена'), area: tr('площадь'), floor: tr('этаж'), floors: tr('этажность'), rooms: tr('комнаты'), district_id: tr('район'), commission_pct: tr('комиссия'),
+  phone: tr('телефон'), photo: tr('фото'), photo_url: tr('фото'), url: tr('ссылка'), site: tr('сайт'), cover: tr('обложка'), target: tr('ссылка'), title: tr('название'), name: tr('название'),
+  slug: tr('код (латиница)'), handle: tr('канал'), poll_minutes: tr('интервал опроса'), min_score: tr('минимальный балл'), max_over_pct: tr('дороже рынка'), max_under_pct: tr('дешевле рынка'),
+  min_photos: tr('минимум фото'), interval_minutes: tr('интервал'), max_pages: tr('страниц'), delay_ms: tr('пауза'), at: tr('время отправки'), text: tr('текст'), body: tr('текст'),
+  starts_at: tr('начало'), ends_at: tr('конец'), amount_uzs: tr('сумма'), period_days: tr('период'), limit: tr('лимит'), cost: tr('стоимость'), weight: tr('доля'), value: tr('значение'),
+  flats_total: tr('квартир'), floors_total: tr('этажность'), price_from: tr('цена от'), price_to: tr('цена до'),
 };
-const REASON: Record<string, string> = { past: 'это время уже прошло', before_start: 'конец раньше начала', uz_mobile: 'нужен узбекский номер +998 и 9 цифр', https: 'нужна ссылка https://', taken: 'уже занят', required: 'обязательное поле', above_floors: 'этаж выше этажности дома', range: 'вне допустимого диапазона', empty: 'ничего не изменено' };
+const REASON: Record<string, string> = { past: tr('это время уже прошло'), before_start: tr('конец раньше начала'), uz_mobile: tr('нужен узбекский номер +998 и 9 цифр'), https: tr('нужна ссылка https://'), taken: tr('уже занят'), required: tr('обязательное поле'), above_floors: tr('этаж выше этажности дома'), range: tr('вне допустимого диапазона'), empty: tr('ничего не изменено') };
 
 /** Server message plus the field (and why) when the server names it. */
 export function errorText(e: ApiError): string {
@@ -90,7 +91,7 @@ export function useAction() {
       if (done) toast(done);
       return true;
     } catch (e) {
-      const err = e instanceof ApiError ? e : new ApiError(0, 'UNKNOWN', 'Ошибка');
+      const err = e instanceof ApiError ? e : new ApiError(0, 'UNKNOWN', tr('Ошибка'));
       setError(err);
       const f = errorField(err);
       toast(f ? `${err.message}: ${f.text.toLowerCase()}` : err.message);
@@ -118,7 +119,7 @@ export function Confirm({ title, text, ok, onOk, onClose, busy }: { title: strin
     <Dialog title={title} onClose={onClose}>
       <div className="sm muted" style={{ lineHeight: 1.5 }}>{text}</div>
       <div className="row dlg-acts">
-        <button className="btn" onClick={onClose}>Не сейчас</button>
+        <button className="btn" onClick={onClose}>{tr('Не сейчас')}</button>
         <button className="btn bp" disabled={busy} onClick={onOk} autoFocus>{ok}</button>
       </div>
     </Dialog>
@@ -136,10 +137,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
     const box = (
       <div className="card" style={this.props.top ? { maxWidth: 560, width: '100%', color: 'var(--fg)' } : undefined}><div className="empty">
         <div className="ei"><Icon n="alert" s={28} /></div>
-        <b>Что-то пошло не так</b>
-        <span className="muted sm">Страница не смогла отобразиться. Обновите её; если ошибка повторится, напишите администратору.</span>
+        <b>{tr('Что-то пошло не так')}</b>
+        <span className="muted sm">{tr('Страница не смогла отобразиться. Обновите её; если ошибка повторится, напишите администратору.')}</span>
         <span className="xs f3 mono" style={{ maxWidth: 520, wordBreak: 'break-word' }}>{this.state.error.message}</span>
-        <button className="btn bp" onClick={() => window.location.reload()}><Icon n="refresh" s={15} />Обновить</button>
+        <button className="btn bp" onClick={() => window.location.reload()}><Icon n="refresh" s={15} />{tr('Обновить')}</button>
       </div></div>
     );
     return this.props.top ? <div className="center" style={{ padding: 16 }}>{box}</div> : box;
@@ -192,7 +193,7 @@ export function Empty({ icon = 'inbox', title, text }: { icon?: string; title: s
 }
 
 export function ErrorBox({ error, retry }: { error: ApiError; retry?: () => void }) {
-  if (error.status === 403) return <Empty icon="lock" title="Нет доступа" text="У вашей роли нет прав на этот раздел." />;
+  if (error.status === 403) return <Empty icon="lock" title={tr('Нет доступа')} text={tr('У вашей роли нет прав на этот раздел.')} />;
   return (
     <div className="alert">
       <Icon n="alert" />
@@ -200,7 +201,7 @@ export function ErrorBox({ error, retry }: { error: ApiError; retry?: () => void
         <b>{error.message}</b>
         {error.requestId && <div className="xs f3 mono">request_id: {error.requestId}</div>}
       </div>
-      {retry && <button className="btn s" onClick={retry}>Повторить</button>}
+      {retry && <button className="btn s" onClick={retry}>{tr('Повторить')}</button>}
     </div>
   );
 }
@@ -229,7 +230,7 @@ export function Dialog({ title, onClose, children, side }: { title: string; onCl
   return (
     <div className={'ov' + (side ? ' side' : '')} onMouseDown={e => e.target === e.currentTarget && onClose()}>
       <div className={'card ' + (side ? 'drawer' : 'dlg')} role="dialog" aria-label={title}>
-        <div className="row between"><b style={{ fontSize: 18 }}>{title}</b><button className="ic sm" onClick={onClose} aria-label="Закрыть"><Icon n="x" s={16} /></button></div>
+        <div className="row between"><b style={{ fontSize: 18 }}>{title}</b><button className="ic sm" onClick={onClose} aria-label={tr('Закрыть')}><Icon n="x" s={16} /></button></div>
         {children}
       </div>
     </div>
@@ -271,13 +272,13 @@ export function Pager({ data, onCursor }: { data: Paged; onCursor: (cursor: stri
   const to = offset + data.items.length;
   return (
     <div className="pager">
-      <span className="sm muted grow">{from}–{to}{total !== undefined ? ` из ${total.toLocaleString('ru-RU')}` : ''}</span>
-      <button className="btn s" disabled={offset === 0} onClick={() => go(cur - 1)} aria-label="Предыдущая страница"><Icon n="left" s={14} />Назад</button>
+      <span className="sm muted grow">{from}–{to}{total !== undefined ? tr(' из {0}', { '0': total.toLocaleString(locale()) }) : ''}</span>
+      <button className="btn s" disabled={offset === 0} onClick={() => go(cur - 1)} aria-label={tr('Предыдущая страница')}><Icon n="left" s={14} />{tr('Назад')}</button>
       {pages && pages > 1 && nums.map((p, i) => p === '…'
         ? <span key={'e' + i} className="sm muted" style={{ padding: '0 4px' }}>…</span>
         : <button key={p} className={'btn s' + (p === cur ? ' bp' : '')} aria-current={p === cur ? 'page' : undefined} onClick={() => p !== cur && go(p)}>{p}</button>)}
-      {!pages && <span className="sm" style={{ padding: '0 6px' }}>Стр. {cur}</span>}
-      <button className="btn s" disabled={!data.next_cursor} onClick={() => go(cur + 1)} aria-label="Следующая страница">Вперёд <Icon n="right" s={14} /></button>
+      {!pages && <span className="sm" style={{ padding: '0 6px' }}>{tr('Стр. {cur}', { cur })}</span>}
+      <button className="btn s" disabled={!data.next_cursor} onClick={() => go(cur + 1)} aria-label={tr('Следующая страница')}>{tr('Вперёд')} <Icon n="right" s={14} /></button>
     </div>
   );
 }
@@ -292,31 +293,40 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
 }
 
 // ---- formatting ----------------------------------------------------------------------------------
-const nf = new Intl.NumberFormat('ru-RU');
+const nf = new Intl.NumberFormat(locale());
 export const num = (n: number | null | undefined) => (n === null || n === undefined ? '—' : nf.format(n));
 export const usd = (n: number | null | undefined) => (n === null || n === undefined ? '—' : '$' + nf.format(n));
 
 export function dt(s: string | null | undefined, withTime = true): string {
   if (!s) return '—';
   const d = new Date(s);
-  return d.toLocaleString('ru-RU', withTime ? { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return d.toLocaleString(locale(), withTime ? { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 export function ago(s: string | null | undefined): string {
   if (!s) return '—';
   const m = Math.round((Date.now() - new Date(s).getTime()) / 60000);
-  if (m < 1) return 'только что';
-  if (m < 60) return m + ' мин назад';
+  if (m < 1) return tr('только что');
+  if (m < 60) return m + tr(' мин назад');
   const h = Math.round(m / 60);
-  if (h < 24) return h + ' ч назад';
-  return Math.round(h / 24) + ' дн назад';
+  if (h < 24) return h + tr(' ч назад');
+  return Math.round(h / 24) + tr(' дн назад');
 }
 
-export const roomsTitle = (r: number | null | undefined) => (r === null || r === undefined ? '—' : r === 0 ? 'Студия' : r + '-комн.');
+export const roomsTitle = (r: number | null | undefined) => (r === null || r === undefined ? '—' : r === 0 ? tr('Студия') : r + tr('-комн.'));
 
 export const fullName = (x: { first_name?: string | null; last_name?: string | null; username?: string | null }) =>
-  [x.first_name, x.last_name].filter(Boolean).join(' ') || (x.username ? '@' + x.username : 'Без имени');
+  [x.first_name, x.last_name].filter(Boolean).join(' ') || (x.username ? '@' + x.username : tr('Без имени'));
 
 export const initials = (name: string) => name.split(/\s+/).map(s => s[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
 
-export const OWNER_KIND: Record<string, string> = { owner: 'Хозяин', verified: 'Хозяин ✓', realtor: 'Риелтор', unknown: 'Не ясно' };
+export const OWNER_KIND: Record<string, string> = { owner: tr('Хозяин'), verified: tr('Хозяин ✓'), realtor: tr('Риелтор'), unknown: tr('Не ясно') };
+
+/** Language of the panel: ru / uz / en. Changing it reloads the page. */
+export function LangSelect({ className = '' }: { className?: string }) {
+  return (
+    <select className={'inp s lang-sel ' + className} value={getLang()} onChange={e => setLang(e.target.value as Lang)} aria-label={tr('Язык панели')} title={tr('Язык панели')}>
+      {LANGS.map(([l]) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+    </select>
+  );
+}

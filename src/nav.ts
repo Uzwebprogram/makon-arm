@@ -1,4 +1,5 @@
 import type { Role } from './auth';
+import { tr } from './i18n';
 
 /** Sidebar structure from the approved prototype. ready=false pages are planned and show a placeholder. */
 export type NavItem = { id: string; title: string; icon: string; ready: boolean; roles: Role[] | '*' };
@@ -7,52 +8,52 @@ const M: Role = 'MODERATOR', A: Role = 'ANALYST', K: Role = 'MARKETER', S: Role 
 
 export const NAV: [string, NavItem[]][] = [
   ['Обзор', [
-    { id: 'dash', title: 'Дашборд', icon: 'dash', ready: true, roles: '*' },
-    { id: 'analytics', title: 'Аналитика', icon: 'rep', ready: true, roles: [A, K, F] },
-    { id: 'reports', title: 'Отчёты', icon: 'file', ready: true, roles: [A, K, F] },
+    { id: 'dash', title: tr('Дашборд'), icon: 'dash', ready: true, roles: '*' },
+    { id: 'analytics', title: tr('Аналитика'), icon: 'rep', ready: true, roles: [A, K, F] },
+    { id: 'reports', title: tr('Отчёты'), icon: 'file', ready: true, roles: [A, K, F] },
   ]],
   ['Каталог', [
-    { id: 'listings', title: 'Объявления', icon: 'home', ready: true, roles: [M, S] },
-    { id: 'moderation', title: 'Модерация', icon: 'flag', ready: true, roles: [M] },
-    { id: 'dups', title: 'Повторы', icon: 'copy', ready: true, roles: [M] },
-    { id: 'complexes', title: 'Новостройки и ЖК', icon: 'building', ready: true, roles: [M, A] },
+    { id: 'listings', title: tr('Объявления'), icon: 'home', ready: true, roles: [M, S] },
+    { id: 'moderation', title: tr('Модерация'), icon: 'flag', ready: true, roles: [M] },
+    { id: 'dups', title: tr('Повторы'), icon: 'copy', ready: true, roles: [M] },
+    { id: 'complexes', title: tr('Новостройки и ЖК'), icon: 'building', ready: true, roles: [M, A] },
   ]],
   ['Данные', [
-    { id: 'sources', title: 'Источники', icon: 'rss', ready: true, roles: [A] },
-    { id: 'parsers', title: 'Парсеры', icon: 'globe', ready: true, roles: [A] },
-    { id: 'pipeline', title: 'Конвейер', icon: 'layers', ready: true, roles: [A] },
-    { id: 'ai', title: 'ИИ-разбор', icon: 'cpu', ready: true, roles: [A] },
-    { id: 'dicts', title: 'Справочники', icon: 'book', ready: true, roles: [A, M] },
+    { id: 'sources', title: tr('Источники'), icon: 'rss', ready: true, roles: [A] },
+    { id: 'parsers', title: tr('Парсеры'), icon: 'globe', ready: true, roles: [A] },
+    { id: 'pipeline', title: tr('Конвейер'), icon: 'layers', ready: true, roles: [A] },
+    { id: 'ai', title: tr('ИИ-разбор'), icon: 'cpu', ready: true, roles: [A] },
+    { id: 'dicts', title: tr('Справочники'), icon: 'book', ready: true, roles: [A, M] },
   ]],
   ['Люди', [
-    { id: 'clients', title: 'Клиенты', icon: 'users', ready: true, roles: [S, K, M] },
-    { id: 'agents', title: 'Наши риелторы', icon: 'user', ready: true, roles: [M, S] },
-    { id: 'realtors', title: 'Риелторы и агентства', icon: 'brief', ready: true, roles: [S, M] },
-    { id: 'requests', title: 'Заявки · подбор', icon: 'target', ready: true, roles: [M, S, K] },
-    { id: 'radar', title: 'Радар', icon: 'radar', ready: true, roles: [K, S, A] },
+    { id: 'clients', title: tr('Клиенты'), icon: 'users', ready: true, roles: [S, K, M] },
+    { id: 'agents', title: tr('Наши риелторы'), icon: 'user', ready: true, roles: [M, S] },
+    { id: 'realtors', title: tr('Риелторы и агентства'), icon: 'brief', ready: true, roles: [S, M] },
+    { id: 'requests', title: tr('Заявки · подбор'), icon: 'target', ready: true, roles: [M, S, K] },
+    { id: 'radar', title: tr('Радар'), icon: 'radar', ready: true, roles: [K, S, A] },
   ]],
   ['Рост', [
-    { id: 'marketing', title: 'Маркетинг', icon: 'trend', ready: true, roles: [K] },
-    { id: 'campaigns', title: 'Рассылки', icon: 'mega', ready: true, roles: [K] },
-    { id: 'promo', title: 'Промокоды и рефералы', icon: 'gift', ready: true, roles: [K] },
-    { id: 'collections', title: 'Подборки и баннеры', icon: 'image', ready: true, roles: [K] },
-    { id: 'abtests', title: 'A/B-тесты', icon: 'flask', ready: true, roles: [K, A] },
+    { id: 'marketing', title: tr('Маркетинг'), icon: 'trend', ready: true, roles: [K] },
+    { id: 'campaigns', title: tr('Рассылки'), icon: 'mega', ready: true, roles: [K] },
+    { id: 'promo', title: tr('Промокоды и рефералы'), icon: 'gift', ready: true, roles: [K] },
+    { id: 'collections', title: tr('Подборки и баннеры'), icon: 'image', ready: true, roles: [K] },
+    { id: 'abtests', title: tr('A/B-тесты'), icon: 'flask', ready: true, roles: [K, A] },
   ]],
   ['Деньги', [
-    { id: 'money', title: 'Монетизация', icon: 'wallet', ready: true, roles: [F] },
-    { id: 'plans', title: 'Тарифы', icon: 'tag', ready: true, roles: [F, K] },
-    { id: 'payments', title: 'Платежи', icon: 'coins', ready: true, roles: [F] },
+    { id: 'money', title: tr('Монетизация'), icon: 'wallet', ready: true, roles: [F] },
+    { id: 'plans', title: tr('Тарифы'), icon: 'tag', ready: true, roles: [F, K] },
+    { id: 'payments', title: tr('Платежи'), icon: 'coins', ready: true, roles: [F] },
   ]],
   ['Сервис', [
-    { id: 'support', title: 'Поддержка', icon: 'chat', ready: true, roles: [S] },
-    { id: 'content', title: 'Контент и переводы', icon: 'globe', ready: true, roles: [K, S] },
+    { id: 'support', title: tr('Поддержка'), icon: 'chat', ready: true, roles: [S] },
+    { id: 'content', title: tr('Контент и переводы'), icon: 'globe', ready: true, roles: [K, S] },
   ]],
   ['Система', [
-    { id: 'staff', title: 'Сотрудники и роли', icon: 'shield', ready: true, roles: [] },
-    { id: 'audit', title: 'Аудит', icon: 'audit', ready: true, roles: [] },
-    { id: 'monitor', title: 'Мониторинг', icon: 'act', ready: true, roles: [A] },
-    { id: 'settings', title: 'Настройки', icon: 'set', ready: true, roles: '*' },
-    { id: 'appearance', title: 'Внешний вид', icon: 'palette', ready: true, roles: '*' },
+    { id: 'staff', title: tr('Сотрудники и роли'), icon: 'shield', ready: true, roles: [] },
+    { id: 'audit', title: tr('Аудит'), icon: 'audit', ready: true, roles: [] },
+    { id: 'monitor', title: tr('Мониторинг'), icon: 'act', ready: true, roles: [A] },
+    { id: 'settings', title: tr('Настройки'), icon: 'set', ready: true, roles: '*' },
+    { id: 'appearance', title: tr('Внешний вид'), icon: 'palette', ready: true, roles: '*' },
   ]],
 ];
 

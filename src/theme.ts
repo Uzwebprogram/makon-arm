@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { tr } from './i18n';
 
 /** Appearance settings of the admin panel. Kept per browser in localStorage. */
 export type Mode = 'light' | 'dark' | 'system';
@@ -19,11 +20,11 @@ export const DEFAULT_UI: Ui = { mode: 'system', accent: 'ink', menu: 'left', men
 
 /** Accent colour in the light and in the dark theme. Default: black by day, milky cream at night. */
 export const ACCENTS: { id: Accent; title: string; light: string; dark: string }[] = [
-  { id: 'ink', title: 'Чёрный / молочный', light: '#141414', dark: '#EFE6D6' },
-  { id: 'coffee', title: 'Кофейный', light: '#6B4A33', dark: '#DDBE9E' },
-  { id: 'olive', title: 'Оливковый', light: '#4E5A3A', dark: '#C5CDA9' },
-  { id: 'terra', title: 'Терракота', light: '#A0522D', dark: '#E8B192' },
-  { id: 'slate', title: 'Графит', light: '#39424A', dark: '#BCC6CE' },
+  { id: 'ink', title: tr('Чёрный / молочный'), light: '#141414', dark: '#EFE6D6' },
+  { id: 'coffee', title: tr('Кофейный'), light: '#6B4A33', dark: '#DDBE9E' },
+  { id: 'olive', title: tr('Оливковый'), light: '#4E5A3A', dark: '#C5CDA9' },
+  { id: 'terra', title: tr('Терракота'), light: '#A0522D', dark: '#E8B192' },
+  { id: 'slate', title: tr('Графит'), light: '#39424A', dark: '#BCC6CE' },
 ];
 
 export const RADIUS_PX: Record<Radius, number> = { sm: 8, md: 12, lg: 16 };

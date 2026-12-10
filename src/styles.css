@@ -367,3 +367,4 @@ select.inp:disabled{opacity:.7}
   .phone{max-width:100%}
 }
 .sw:disabled{opacity:.45;cursor:not-allowed}
+.lang-sel{width:auto;flex:none;padding-left:10px;font-weight:600}
