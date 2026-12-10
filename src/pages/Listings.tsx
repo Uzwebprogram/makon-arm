@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { api, patch, post, qs, type Page } from '../api';
 import { hasRole } from '../auth';
 import { Link, navigate, setQuery, useLocation } from '../router';
+import { LISTING_SITES, siteName } from '../sources';
 import {
-  CardHead, Dialog, Empty, Icon, Loaded, OWNER_KIND, PageHead, Pager, Pill, dt, num, roomsTitle, useAction, useApp, useLoad, usd,
-} from '../ui/kit';
+  CardHead, Dialog, Empty, Icon, Loaded, OWNER_KIND, PageHead, Pager, Pill, dt, num, roomsTitle, useAction, useApp, useLoad, usd, toNum } from '../ui/kit';
 
 export type District = { id: number; name: string };
 export const useDistricts = () => useLoad(() => api<{ items: District[] }>('/v1/districts').then(r => r.items), []);
@@ -53,7 +53,7 @@ export function Listings() {
           <option value="">Кто сдаёт</option>{Object.entries(OWNER_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <select className="inp s" style={{ width: 140 }} value={f.source} onChange={e => change('source', e.target.value)} aria-label="Источник">
-          <option value="">Все источники</option><option value="telegram">Telegram</option><option value="olx">OLX.uz</option><option value="joymee">Joymee.uz</option><option value="johny">Johny.uz</option>
+          <option value="">Все источники</option>{['telegram', ...LISTING_SITES].map(k => <option key={k} value={k}>{siteName(k)}</option>)}
         </select>
         <select className="inp s" style={{ width: 150 }} value={f.moderation} onChange={e => change('moderation', e.target.value)} aria-label="Модерация">
           <option value="">Модерация</option><option value="pending">На проверке</option><option value="approved">Одобренные</option><option value="rejected">Отклонённые</option>
@@ -88,7 +88,7 @@ export function Listings() {
   );
 }
 
-type Detail = Row & {
+type Detail = Row & { moderation?: "pending" | "approved" | "rejected" | null;
   description: string; deal: string; district_id: number; commission_pct: number | null; contact_phone: string | null; agent_id: number | null; agent_name: string | null; agent_phone: string | null; market_price_usd: number | null; market_sample: number | null;
   market_label: string | null; last_seen_at: string; favorites: number; contacts: number;
   posts: { id: number; channel: string; message_id: number; posted_at: string; price_usd: number | null; text: string; url?: string | null; source?: string }[];
@@ -114,7 +114,7 @@ export function ListingCard({ id }: { id: string }) {
             <Pill kind={STATUS[x.status]?.[1] ?? 'mu'} dot>{STATUS[x.status]?.[0] ?? x.status}</Pill>
             {mod && <button className="btn" onClick={() => setEdit(true)}><Icon n="edit" s={15} />Править</button>}
             {mod && x.status === 'active' && <button className="btn" onClick={() => setHide(true)}><Icon n="eyeoff" s={15} />Скрыть</button>}
-            {mod && x.status === 'hidden' && <button className="btn bp" disabled={busy} onClick={() => run(() => post(`/v1/admin/listings/${x.id}/unhide`), 'Объявление снова в ленте').then(ok => ok && load.reload())}><Icon n="eye" s={15} />Вернуть в ленту</button>}
+            {mod && x.status === 'hidden' && (!x.moderation || x.moderation === 'approved') && <button className="btn bp" disabled={busy} onClick={() => run(() => post(`/v1/admin/listings/${x.id}/unhide`), 'Объявление снова в ленте').then(ok => ok && load.reload())}><Icon n="eye" s={15} />Вернуть в ленту</button>}
           </PageHead>
           {x.hidden_reason && <div className="alert"><Icon n="info" />Причина: {x.hidden_reason}</div>}
           <div className="g31">
@@ -194,9 +194,9 @@ function EditListing({ x, onClose, onSaved }: { x: Detail; onClose: () => void; 
   });
   const { busy, run } = useAction();
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const n = (s: string) => (s.trim() === '' ? null : Number(s));
+  const n = toNum;
   const save = () => run(() => patch('/v1/admin/listings/' + x.id, {
-    rooms: Number(f.rooms), area: n(f.area), floor: n(f.floor), floors: n(f.floors), price_usd: Number(f.price_usd),
+    rooms: Number(f.rooms), area: n(f.area), floor: n(f.floor), floors: n(f.floors), price_usd: n(f.price_usd),
     ...(f.district_id ? { district_id: Number(f.district_id) } : {}), landmark: f.landmark.trim() || null, owner_kind: f.owner_kind,
     commission_pct: n(f.commission_pct), description: f.description,
   }), 'Изменения сохранены').then(ok => ok && onSaved());

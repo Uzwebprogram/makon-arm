@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, patch, post } from '../api';
 import { Bars, Lines } from '../ui/charts';
-import { CardHead, Dialog, dt, Empty, fullName, Icon, Kpi, Loaded, num, PageHead, Pill, Seg, Toggle, useAction, useApp, useLoad, usd } from '../ui/kit';
+import { CardHead, Dialog, dt, Empty, fullName, Icon, Kpi, Loaded, num, PageHead, Pill, Seg, Toggle, useAction, useApp, useLoad, usd, toNum } from '../ui/kit';
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 + '%' : '—');
 const SOURCE_NAME = (s: string) => (s === 'organic' ? 'Без метки' : s === 'referral' ? 'Рефералы' : s === 'other' ? 'Прочие' : s);
@@ -85,7 +85,7 @@ export function Marketing() {
 function LinkForm({ l, onClose, onDone }: { l: Link | null; onClose: () => void; onDone: () => void }) {
   const [f, setF] = useState({ code: l?.code ?? '', name: l?.name ?? '', channel: l?.channel ?? 'telegram', cost: l?.cost_usd ?? '', note: l?.note ?? '', active: l?.active ?? true });
   const { busy, run } = useAction();
-  const body = { name: f.name.trim(), channel: f.channel, ...(String(f.cost).trim() ? { cost_usd: Number(f.cost) } : {}), ...(f.note.trim() ? { note: f.note.trim() } : {}) };
+  const body = { name: f.name.trim(), channel: f.channel, ...(String(f.cost).trim() ? { cost_usd: toNum(String(f.cost)) } : {}), ...(f.note.trim() ? { note: f.note.trim() } : {}) };
   const save = () => run(() => (l ? patch('/v1/admin/marketing/links/' + l.code, { ...body, active: f.active }) : post('/v1/admin/marketing/links', { ...body, code: f.code.trim() })), 'Сохранено').then(ok => ok && onDone());
   return (
     <Dialog title={l ? l.name : 'Новая ссылка'} onClose={onClose}>
@@ -210,8 +210,15 @@ function CampaignStats({ c, onClose }: { c: Campaign; onClose: () => void }) {
   );
 }
 
+/** ISO time -> value of <input type="datetime-local"> in the browser's time zone. */
+const localInput = (iso: string | null | undefined) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
+
 function CampaignForm({ c, onClose }: { c: Campaign | null; onClose: () => void }) {
-  const [f, setF] = useState({ title: c?.title ?? '', text: c?.text ?? '', ab: Boolean(c?.text_b), text_b: c?.text_b ?? '', button_text: c?.button_text ?? 'Открыть', button_path: c?.button_path ?? 'feed', audience: c?.audience ?? {} as Audience, at: '', test: '' });
+  const [f, setF] = useState({ title: c?.title ?? '', text: c?.text ?? '', ab: Boolean(c?.text_b), text_b: c?.text_b ?? '', button_text: c?.button_text ?? 'Открыть', button_path: c?.button_path ?? 'feed', audience: c?.audience ?? {} as Audience, at: localInput(c?.scheduled_at), test: '' });
   const [reach, setReach] = useState<{ n: number; uz: number; ru: number; en: number } | null>(null);
   const { busy, run } = useAction();
   const { toast } = useApp();
@@ -236,7 +243,8 @@ function CampaignForm({ c, onClose }: { c: Campaign | null; onClose: () => void 
   });
   const a = f.audience;
   const setA = (patch_: Partial<Audience>) => setF({ ...f, audience: { ...a, ...patch_ } });
-  const valid = f.title.trim() && f.text.trim() && (!f.ab || f.text_b.trim());
+  const past = Boolean(f.at) && new Date(f.at).getTime() < Date.now() - 60_000;
+  const valid = f.title.trim() && f.text.trim() && (!f.ab || f.text_b.trim()) && !past;
   return (
     <>
       <label className="fl">Название (видно только сотрудникам)<input className="inp" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="Новые квартиры от хозяев, декабрь" /></label>
@@ -256,7 +264,7 @@ function CampaignForm({ c, onClose }: { c: Campaign | null; onClose: () => void 
       <div className="note"><Icon n="users" s={16} /><span>Получат: <b>{reach ? num(reach.n) : '…'}</b>{reach && reach.n > 0 && <span className="f3"> (RU {num(reach.ru)}, UZ {num(reach.uz)}, EN {num(reach.en)})</span>}</span></div>
       <div className="g2">
         <label className="fl">Тест на свой Telegram<input className="inp" value={f.test} onChange={e => setF({ ...f, test: e.target.value })} placeholder="@username, открывавший мини-приложение" /></label>
-        <label className="fl">Отправить позже (необязательно)<input className="inp" type="datetime-local" value={f.at} onChange={e => setF({ ...f, at: e.target.value })} /></label>
+        <label className="fl">Отправить позже (необязательно)<input className="inp" type="datetime-local" value={f.at} min={localInput(new Date().toISOString())} onChange={e => setF({ ...f, at: e.target.value })} />{past && <span className="xs" style={{ color: 'var(--bad)' }}>Это время уже прошло</span>}</label>
       </div>
       <div className="row" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         {c && <button className="btn" disabled={busy} onClick={() => void run(() => post(`/v1/admin/campaigns/${c.id}/cancel`), 'Отменено').then(ok => ok && onClose())}>Отменить</button>}
@@ -345,8 +353,8 @@ function PromoForm({ p, plans, onClose, onDone }: { p: Promo | null; plans: { co
     until: p?.valid_until?.slice(0, 10) ?? '', only_new: p?.only_new ?? false, note: p?.note ?? '', active: p?.active ?? true });
   const { busy, run } = useAction();
   const save = () => run(() => (p
-    ? patch('/v1/admin/promo/' + p.code, { max_uses: f.max ? Number(f.max) : null, valid_until: f.until || null, note: f.note, active: f.active })
-    : post('/v1/admin/promo', { code: f.code.trim().toUpperCase(), plan: f.plan, days: Number(f.days), only_new: f.only_new, ...(f.max ? { max_uses: Number(f.max) } : {}), ...(f.until ? { valid_until: f.until } : {}), ...(f.note ? { note: f.note } : {}) })), 'Сохранено').then(ok => ok && onDone());
+    ? patch('/v1/admin/promo/' + p.code, { max_uses: f.max ? toNum(f.max) : null, valid_until: f.until || null, note: f.note, active: f.active })
+    : post('/v1/admin/promo', { code: f.code.trim().toUpperCase(), plan: f.plan, days: toNum(f.days), only_new: f.only_new, ...(f.max ? { max_uses: toNum(f.max) } : {}), ...(f.until ? { valid_until: f.until } : {}), ...(f.note ? { note: f.note } : {}) })), 'Сохранено').then(ok => ok && onDone());
   return (
     <Dialog title={p ? p.code : 'Новый промокод'} onClose={onClose}>
       {!p && <>
