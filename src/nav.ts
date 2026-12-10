@@ -52,6 +52,7 @@ export const NAV: [string, NavItem[]][] = [
     { id: 'audit', title: 'Аудит', icon: 'audit', ready: true, roles: [] },
     { id: 'monitor', title: 'Мониторинг', icon: 'act', ready: true, roles: [A] },
     { id: 'settings', title: 'Настройки', icon: 'set', ready: true, roles: '*' },
+    { id: 'appearance', title: 'Внешний вид', icon: 'palette', ready: true, roles: '*' },
   ]],
 ];
 
@@ -65,4 +66,11 @@ export function canSee(roles: Role[], id: string): boolean {
   const n = NAV_BY_ID[id];
   if (!n) return true;
   return n.roles === '*' || n.roles.some(r => roles.includes(r));
+}
+
+/** Menu groups in the order the user chose on «Внешний вид»; new groups keep their place at the end. */
+export function orderedNav(order: string[]): [string, NavItem[]][] {
+  if (!order.length) return NAV;
+  const rank = (g: string) => { const i = order.indexOf(g); return i < 0 ? order.length + NAV.findIndex(([n]) => n === g) : i; };
+  return [...NAV].sort((a, b) => rank(a[0]) - rank(b[0]));
 }

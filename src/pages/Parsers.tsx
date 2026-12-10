@@ -86,7 +86,7 @@ function ParserTile({ p, reload }: { p: Parser; reload: () => void }) {
   return (
     <div className="card click col" style={{ gap: 14, cursor: 'pointer' }} onClick={() => navigate('/parsers/' + p.id)}>
       <div className="row" style={{ gap: 12 }}>
-        <span className="lg" style={{ width: 44, height: 44, borderRadius: 12, background: '#141414', color: '#F4EFE6', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13, flex: 'none' }}>{SITE_LOGO[p.site] ?? p.site.slice(0, 2).toUpperCase()}</span>
+        <span className="lg" style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--ink)', color: 'var(--on-ink)', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13, flex: 'none' }}>{SITE_LOGO[p.site] ?? p.site.slice(0, 2).toUpperCase()}</span>
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="row" style={{ gap: 8 }}><b style={{ fontSize: 17 }}>{p.title}</b><Pill kind={p.status === 'active' ? 'dk' : 'bg'} dot>{p.status === 'active' ? 'Активен' : 'Пауза'}</Pill>{r?.status === 'running' && <RunPill s="running" />}</div>
           <div className="xs f3 ellipsis">{p.config.label ?? p.base_url}</div>
@@ -114,7 +114,7 @@ function ParserTile({ p, reload }: { p: Parser; reload: () => void }) {
 }
 
 function Mini({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
-  return <div style={{ background: warn ? '#F3E3DA' : 'var(--b1)', borderRadius: 12, padding: '10px 12px' }}><div className="xs f3">{label}</div><b style={{ fontSize: 19 }}>{value}</b></div>;
+  return <div style={{ background: warn ? 'var(--warn)' : 'var(--b1)', borderRadius: 12, padding: '10px 12px' }}><div className="xs f3">{label}</div><b style={{ fontSize: 19 }}>{value}</b></div>;
 }
 
 function RunProgress({ r }: { r: Run }) {
@@ -159,7 +159,7 @@ function RunsTable({ runs, withSite }: { runs: Run[]; withSite?: boolean }) {
           <span className="sm">{dt(r.started_at)}</span>
           <span className="xs f3 ellipsis">{r.trigger === 'manual' ? `вручную${r.started_by ? ' · ' + r.started_by : ''}` : 'расписание'}</span>
           <span>{r.pages}</span><span>{num(r.found)}</span><b title={selLine(r) ?? undefined}>{num(fresh(r))}{r.queued ? <span className="xs f3"> / {r.queued}</span> : null}</b><span>{num(r.updated + r.reposts)}</span><span>{num(r.skipped + (r.duplicates ?? 0) + (r.rejected ?? 0))}</span>
-          <span style={r.failed ? { color: '#9A3B1E', fontWeight: 700 } : undefined}>{num(r.failed)}</span>
+          <span style={r.failed ? { color: 'var(--bad)', fontWeight: 700 } : undefined}>{num(r.failed)}</span>
           <span className="sm f3">{took(r)}</span>
           <span><RunPill s={r.status} /></span>
         </div>
