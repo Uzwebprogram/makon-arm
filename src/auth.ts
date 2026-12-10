@@ -1,9 +1,10 @@
+import { tr } from './i18n';
 /** Staff roles of the makon-staff realm. ADMIN passes every role check. */
 export const ROLES = ['ADMIN', 'MODERATOR', 'ANALYST', 'MARKETER', 'SUPPORT', 'FINANCE'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const ROLE_TITLE: Record<Role, string> = {
-  ADMIN: 'Администратор', MODERATOR: 'Модератор', ANALYST: 'Аналитик', MARKETER: 'Маркетолог', SUPPORT: 'Поддержка', FINANCE: 'Финансы',
+  ADMIN: tr('Администратор'), MODERATOR: tr('Модератор'), ANALYST: tr('Аналитик'), MARKETER: tr('Маркетолог'), SUPPORT: tr('Поддержка'), FINANCE: tr('Финансы'),
 };
 
 export type Staff = { id: string; name: string; email: string; roles: Role[] };
@@ -34,7 +35,7 @@ export class LoginError extends Error {
 }
 
 function configured(): void {
-  if (!KC_URL || !/^https?:\/\//.test(KC_URL)) throw new LoginError('Вход не настроен: не задан адрес Keycloak (VITE_KEYCLOAK_URL).', 'config');
+  if (!KC_URL || !/^https?:\/\//.test(KC_URL)) throw new LoginError(tr('Вход не настроен: не задан адрес Keycloak (VITE_KEYCLOAK_URL).'), 'config');
 }
 
 function decode(jwt: string): Record<string, any> {
@@ -60,15 +61,15 @@ async function tokenRequest(body: Record<string, string>): Promise<Tokens> {
       body: new URLSearchParams({ client_id: CLIENT_ID, ...body }),
     });
   } catch {
-    throw new LoginError('Сервер входа недоступен. Проверьте интернет и попробуйте ещё раз.', 'network');
+    throw new LoginError(tr('Сервер входа недоступен. Проверьте интернет и попробуйте ещё раз.'), 'network');
   }
   const data = (await res.json().catch(() => ({}))) as Record<string, any>;
   if (!res.ok) {
     const d = String(data.error_description ?? '');
-    if (/not fully set up/i.test(d)) throw new LoginError('Учётная запись ещё не настроена. Обратитесь к администратору.', 'setup');
-    if (/disabled|temporarily/i.test(d)) throw new LoginError('Вход временно заблокирован после неудачных попыток. Подождите несколько минут.', 'locked');
-    if (res.status >= 500) throw new LoginError('Сервер входа недоступен. Попробуйте позже.', 'network');
-    throw new LoginError('Неверный email или пароль.', 'credentials');
+    if (/not fully set up/i.test(d)) throw new LoginError(tr('Учётная запись ещё не настроена. Обратитесь к администратору.'), 'setup');
+    if (/disabled|temporarily/i.test(d)) throw new LoginError(tr('Вход временно заблокирован после неудачных попыток. Подождите несколько минут.'), 'locked');
+    if (res.status >= 500) throw new LoginError(tr('Сервер входа недоступен. Попробуйте позже.'), 'network');
+    throw new LoginError(tr('Неверный email или пароль.'), 'credentials');
   }
   const t: Tokens = { access: data.access_token, refresh: data.refresh_token, accessExp: Date.now() + Number(data.expires_in ?? 60) * 1000 };
   tokens = t;

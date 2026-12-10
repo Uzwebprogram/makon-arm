@@ -4,23 +4,24 @@ import { hasRole } from '../auth';
 import { Link, navigate } from '../router';
 import { CardHead, Empty, Icon, Kpi, Loaded, PageHead, Pager, Pill, Seg, dt, num, useAction, useApp, useLoad, usd } from '../ui/kit';
 import { useDistricts } from './Listings';
+import { locale, tr } from '../i18n';
 
 type Req = {
   id: string; deal: string; district_ids: number[]; rooms: number[]; price_min: number | null; price_max: number | null; move_in: string | null; household: string | null;
   show_realtors: boolean; raw_text: string | null; status: string; created_at: string; matches_total?: number; matches_today?: number; offers_pending?: number;
   account_id: string; close_reason: string | null; offers_total?: number; offers_open?: number;
 };
-const STATUS: Record<string, ['dk' | 'bg' | 'mu', string]> = { active: ['dk', 'Активна'], paused: ['bg', 'Пауза'], closed: ['mu', 'Закрыта'] };
-const HOUSEHOLD: Record<string, string> = { family: 'Семья', single: 'Один', couple: 'Пара', students: 'Студенты' };
-const FROM: Record<string, string> = { owner: 'Хозяин', realtor_paid: 'Риелтор (платный)', realtor_free: 'Риелтор', makon: 'Подбор Makon' };
-const OFFER: Record<string, string> = { new: 'Новое', seen: 'Просмотрено', open: 'Контакт открыт', declined: 'Отклонено' };
+const STATUS: Record<string, ['dk' | 'bg' | 'mu', string]> = { active: ['dk', tr('Активна')], paused: ['bg', tr('Пауза')], closed: ['mu', tr('Закрыта')] };
+const HOUSEHOLD: Record<string, string> = { family: tr('Семья'), single: tr('Один'), couple: tr('Пара'), students: tr('Студенты') };
+const FROM: Record<string, string> = { owner: tr('Хозяин'), realtor_paid: tr('Риелтор (платный)'), realtor_free: tr('Риелтор'), makon: tr('Подбор Makon') };
+const OFFER: Record<string, string> = { new: tr('Новое'), seen: tr('Просмотрено'), open: tr('Контакт открыт'), declined: tr('Отклонено') };
 
 function useDistrictName() {
   const d = useDistricts();
-  return (ids: number[]) => ids.length ? ids.map(i => d.data?.find(x => x.id === i)?.name ?? '#' + i).join(', ') : 'Любой район';
+  return (ids: number[]) => ids.length ? ids.map(i => d.data?.find(x => x.id === i)?.name ?? '#' + i).join(', ') : tr('Любой район');
 }
-const roomsText = (r: number[]) => (r.length ? r.map(x => (x === 0 ? 'студия' : x)).join(', ') + ' комн.' : 'любые');
-const priceText = (a: number | null, b: number | null) => (a && b ? `${usd(a)}–${usd(b)}` : b ? `до ${usd(b)}` : a ? `от ${usd(a)}` : 'любая');
+const roomsText = (r: number[]) => (r.length ? r.map(x => (x === 0 ? tr('студия') : x)).join(', ') + tr(' комн.') : tr('любые'));
+const priceText = (a: number | null, b: number | null) => (a && b ? `${usd(a)}–${usd(b)}` : b ? tr('до {0}', { '0': usd(b) }) : a ? tr('от {0}', { '0': usd(a) }) : tr('любая'));
 
 export function Requests() {
   const [status, setStatus] = useState<'' | 'active' | 'paused' | 'closed'>('active');
@@ -31,13 +32,13 @@ export function Requests() {
   const COLS = '1.6fr 1fr 1fr .8fr .8fr .8fr .9fr';
   return (
     <>
-      <PageHead title="Заявки · подбор" sub="Что ищут клиенты. Новые объявления сверяются с заявками автоматически.">
-        <Seg value={status} onChange={v => { setStatus(v); setCursor(null); }} options={[['active', 'Активные', c.active ?? 0], ['paused', 'Пауза', c.paused ?? 0], ['closed', 'Закрытые', c.closed ?? 0], ['', 'Все']]} />
+      <PageHead title={tr('Заявки · подбор')} sub={tr('Что ищут клиенты. Новые объявления сверяются с заявками автоматически.')}>
+        <Seg value={status} onChange={v => { setStatus(v); setCursor(null); }} options={[['active', tr('Активные'), c.active ?? 0], ['paused', tr('Пауза'), c.paused ?? 0], ['closed', tr('Закрытые'), c.closed ?? 0], ['', tr('Все')]]} />
       </PageHead>
       <Loaded load={load}>
-        {data => data.items.length === 0 ? <div className="card"><Empty icon="target" title="Заявок нет" /></div> : (
+        {data => data.items.length === 0 ? <div className="card"><Empty icon="target" title={tr('Заявок нет')} /></div> : (
           <div className="card p0 tbl">
-            <div className="th" style={{ gridTemplateColumns: COLS }}><span>Районы</span><span>Комнаты</span><span>Бюджет</span><span>Совпадений</span><span>Предложений</span><span>Статус</span><span>Создана</span></div>
+            <div className="th" style={{ gridTemplateColumns: COLS }}><span>{tr('Районы')}</span><span>{tr('Комнаты')}</span><span>{tr('Бюджет')}</span><span>{tr('Совпадений')}</span><span>{tr('Предложений')}</span><span>{tr('Статус')}</span><span>{tr('Создана')}</span></div>
             {data.items.map(r => (
               <div key={r.id} className="tr click" style={{ gridTemplateColumns: COLS }} onClick={() => navigate('/requests/' + r.id)}>
                 <div style={{ minWidth: 0 }}><b className="sb6 ellipsis">{names(r.district_ids)}</b>{r.raw_text && <div className="xs f3 ellipsis">«{r.raw_text}»</div>}</div>
@@ -74,18 +75,18 @@ export function RequestCard({ id }: { id: string }) {
     <Loaded load={load}>
       {r => (
         <>
-          <PageHead title={names(r.district_ids)} sub={`${roomsText(r.rooms)} · ${priceText(r.price_min, r.price_max)} · клиент: ${r.client_name ?? r.account_id}`}>
+          <PageHead title={names(r.district_ids)} sub={tr('{0} · {1} · клиент: {2}', { '0': roomsText(r.rooms), '1': priceText(r.price_min, r.price_max), '2': r.client_name ?? r.account_id })}>
             <Pill kind={STATUS[r.status]?.[0] ?? 'mu'} dot>{STATUS[r.status]?.[1] ?? r.status}</Pill>
-            {canEdit && r.status === 'active' && <button className="btn" disabled={busy} onClick={() => setStatus('paused', 'Заявка на паузе')}><Icon n="pause" s={15} />Пауза</button>}
-            {canEdit && r.status === 'paused' && <button className="btn bp" disabled={busy} onClick={() => setStatus('active', 'Заявка снова активна')}><Icon n="play" s={15} />Включить</button>}
-            {canEdit && r.status !== 'closed' && <button className="btn" disabled={busy} onClick={() => setStatus('closed', 'Заявка закрыта')}><Icon n="x" s={15} />Закрыть</button>}
-            <Link to={'/clients/' + r.account_id} className="btn"><Icon n="user" s={15} />Клиент</Link>
+            {canEdit && r.status === 'active' && <button className="btn" disabled={busy} onClick={() => setStatus('paused', tr('Заявка на паузе'))}><Icon n="pause" s={15} />{tr('Пауза')}</button>}
+            {canEdit && r.status === 'paused' && <button className="btn bp" disabled={busy} onClick={() => setStatus('active', tr('Заявка снова активна'))}><Icon n="play" s={15} />{tr('Включить')}</button>}
+            {canEdit && r.status !== 'closed' && <button className="btn" disabled={busy} onClick={() => setStatus('closed', tr('Заявка закрыта'))}><Icon n="x" s={15} />{tr('Закрыть')}</button>}
+            <Link to={'/clients/' + r.account_id} className="btn"><Icon n="user" s={15} />{tr('Клиент')}</Link>
           </PageHead>
           <div className="g31">
             <div className="col" style={{ gap: 14 }}>
               <div className="card p0 tbl">
-                <div style={{ padding: '18px 20px 0' }}><CardHead title="Предложения хозяев и риелторов" sub={`${r.offers.length} шт.`} /></div>
-                {r.offers.length === 0 ? <Empty icon="send" title="Предложений нет" /> : r.offers.map(o => (
+                <div style={{ padding: '18px 20px 0' }}><CardHead title={tr('Предложения хозяев и риелторов')} sub={tr('{length} шт.', { length: r.offers.length })} /></div>
+                {r.offers.length === 0 ? <Empty icon="send" title={tr('Предложений нет')} /> : r.offers.map(o => (
                   <div key={o.id} className="tr" style={{ gridTemplateColumns: '1.3fr 1fr .8fr 2fr 1fr' }}>
                     <b className="sb6">{o.from_name ?? '—'}</b><span className="sm">{FROM[o.from_kind] ?? o.from_kind}</span>
                     <span>{o.listing_id ? <Link to={'/listings/' + o.listing_id} className="link">#{o.listing_id}</Link> : '—'}</span>
@@ -95,13 +96,13 @@ export function RequestCard({ id }: { id: string }) {
                 ))}
               </div>
               <div className="card p0 tbl">
-                <div style={{ padding: '18px 20px 0' }}><CardHead title="Совпадения радара" sub="последние 50" /></div>
-                {r.matches.length === 0 ? <Empty icon="radar" title="Совпадений пока нет" /> : r.matches.map(m => (
+                <div style={{ padding: '18px 20px 0' }}><CardHead title={tr('Совпадения радара')} sub={tr('последние 50')} /></div>
+                {r.matches.length === 0 ? <Empty icon="radar" title={tr('Совпадений пока нет')} /> : r.matches.map(m => (
                   <div key={m.listing_id} className="tr" style={{ gridTemplateColumns: '1fr 1fr 1fr 1fr' }}>
                     <Link to={'/listings/' + m.listing_id} className="link">#{m.listing_id}</Link>
                     <span>{usd(m.snapshot?.price_usd)}</span>
                     <span className="sm muted">{dt(m.created_at)}</span>
-                    <span className="sm">{m.seen_at ? 'просмотрено' : m.notified_at ? 'отправлено' : 'в очереди'}</span>
+                    <span className="sm">{m.seen_at ? tr('просмотрено') : m.notified_at ? tr('отправлено') : tr('в очереди')}</span>
                   </div>
                 ))}
               </div>
@@ -109,16 +110,16 @@ export function RequestCard({ id }: { id: string }) {
             <div className="col" style={{ gap: 14 }}>
               <div className="card">
                 <div className="kv2">
-                  <span>Заезд</span><b>{r.move_in ?? 'не важно'}</b>
-                  <span>Кто будет жить</span><b>{r.household ? HOUSEHOLD[r.household] ?? r.household : '—'}</b>
-                  <span>Риелторы</span><b>{r.show_realtors ? 'показывать' : 'только хозяева'}</b>
-                  <span>Создана</span><b>{dt(r.created_at)}</b>
-                  {r.close_reason && <><span>Причина закрытия</span><b>{r.close_reason}</b></>}
+                  <span>{tr('Заезд')}</span><b>{r.move_in ?? tr('не важно')}</b>
+                  <span>{tr('Кто будет жить')}</span><b>{r.household ? HOUSEHOLD[r.household] ?? r.household : '—'}</b>
+                  <span>{tr('Риелторы')}</span><b>{r.show_realtors ? tr('показывать') : tr('только хозяева')}</b>
+                  <span>{tr('Создана')}</span><b>{dt(r.created_at)}</b>
+                  {r.close_reason && <><span>{tr('Причина закрытия')}</span><b>{r.close_reason}</b></>}
                 </div>
                 {r.raw_text && <div className="note" style={{ marginTop: 12 }}>«{r.raw_text}»</div>}
               </div>
               <div className="card">
-                <CardHead title="Квота на сегодня" sub="предложений в день на заявку" />
+                <CardHead title={tr('Квота на сегодня')} sub={tr('предложений в день на заявку')} />
                 <div className="col">
                   {Object.entries(r.quota).map(([k, q]) => (
                     <div key={k} className="col" style={{ gap: 6 }}>
@@ -149,8 +150,8 @@ export function Radar() {
   const names = useDistrictName();
   return (
     <>
-      <PageHead title="Радар" sub="Автоподбор: новые объявления → совпадения с заявками → уведомления в Telegram">
-        <button className="btn" onClick={load.reload}><Icon n="refresh" s={15} />Обновить</button>
+      <PageHead title={tr('Радар')} sub={tr('Автоподбор: новые объявления → совпадения с заявками → уведомления в Telegram')}>
+        <button className="btn" onClick={load.reload}><Icon n="refresh" s={15} />{tr('Обновить')}</button>
       </PageHead>
       <Loaded load={load}>
         {s => {
@@ -160,15 +161,15 @@ export function Radar() {
           return (
             <>
               <div className="g4">
-                <Kpi dark icon="target" label="Активные заявки" value={num(s.active_requests)} note={`подписчиков: ${num(s.subscribers)}`} />
-                <Kpi icon="radar" label="Совпадений за сутки" value={num(s.matches_24h)} />
-                <Kpi icon="send" label="Подбор Makon за сутки" value={num(src?.makon.total_24h ?? 0)} note={s.auto ? `робот · следующий подбор в ${new Date(s.auto.next_run_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'робот'} />
-                <Kpi icon="user" label="От риелторов и хозяев за сутки" value={num(src?.people.total_24h ?? 0)} note={`контактов открыто за 7 дней: ${num(s.contacts_opened_7d)}`} />
+                <Kpi dark icon="target" label={tr('Активные заявки')} value={num(s.active_requests)} note={tr('подписчиков: {0}', { '0': num(s.subscribers) })} />
+                <Kpi icon="radar" label={tr('Совпадений за сутки')} value={num(s.matches_24h)} />
+                <Kpi icon="send" label={tr('Подбор Makon за сутки')} value={num(src?.makon.total_24h ?? 0)} note={s.auto ? tr('робот · следующий подбор в {0}', { '0': new Date(s.auto.next_run_at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }) : tr('робот')} />
+                <Kpi icon="user" label={tr('От риелторов и хозяев за сутки')} value={num(src?.people.total_24h ?? 0)} note={tr('контактов открыто за 7 дней: {0}', { '0': num(s.contacts_opened_7d) })} />
               </div>
               <div className="g2">
                 <div className="card">
-                  <CardHead title="Спрос по районам" sub="активные заявки" />
-                  {s.demand_by_district.length === 0 ? <span className="muted sm">Пока пусто</span> : (
+                  <CardHead title={tr('Спрос по районам')} sub={tr('активные заявки')} />
+                  {s.demand_by_district.length === 0 ? <span className="muted sm">{tr('Пока пусто')}</span> : (
                     <div className="col">
                       {s.demand_by_district.map(d => (
                         <div key={d.district_id} className="row sm"><span style={{ width: 140 }} className="ellipsis">{names([d.district_id])}</span><div className="prog"><i style={{ width: (d.requests / maxDemand) * 100 + '%' }} /></div><b style={{ width: 30, textAlign: 'right' }}>{d.requests}</b></div>
@@ -178,21 +179,21 @@ export function Radar() {
                 </div>
                 <div className="col" style={{ gap: 14 }}>
                   <div className="card">
-                    <CardHead title="Уведомления в Telegram" sub="очередь отправки" />
+                    <CardHead title={tr('Уведомления в Telegram')} sub={tr('очередь отправки')} />
                     <div className="kv2">
-                      <span>Отправлено за сутки</span><b>{num(s.sent_24h)}</b>
-                      <span>Ждут отправки</span><b>{num(s.pending)}</b>
-                      <span>С ошибками (3+ попытки)</span><b>{num(s.failing)}</b>
+                      <span>{tr('Отправлено за сутки')}</span><b>{num(s.sent_24h)}</b>
+                      <span>{tr('Ждут отправки')}</span><b>{num(s.pending)}</b>
+                      <span>{tr('С ошибками (3+ попытки)')}</span><b>{num(s.failing)}</b>
                     </div>
-                    {s.failing > 0 && <div className="alert" style={{ marginTop: 12 }}><Icon n="alert" />Часть уведомлений не уходит. Проверьте токен бота и логи telegram-bot.</div>}
+                    {s.failing > 0 && <div className="alert" style={{ marginTop: 12 }}><Icon n="alert" />{tr('Часть уведомлений не уходит. Проверьте токен бота и логи telegram-bot.')}</div>}
                   </div>
                   <div className="card">
-                    <CardHead title="Предложения по статусам" sub={`всего ${num(offersTotal)} · нашли у нас: ${num(s.found_here)}`} />
-                    <div className="kv3"><span /><span className="xs f3">Робот</span><span className="xs f3">Люди</span>{Object.entries(OFFER).map(([k, v]) => <Fragment key={k}><span>{v}</span><b>{num(src?.makon.by_status[k] ?? 0)}</b><b>{num(src?.people.by_status[k] ?? 0)}</b></Fragment>)}</div>
-                    {s.auto && <div className="xs f3" style={{ marginTop: 10 }}>Робот предлагает только собранные объявления (парсеры, каналы) с оценкой от {s.auto.minScore}/100, не больше {s.auto.perDay} в день на заявку.</div>}
+                    <CardHead title={tr('Предложения по статусам')} sub={tr('всего {0} · нашли у нас: {1}', { '0': num(offersTotal), '1': num(s.found_here) })} />
+                    <div className="kv3"><span /><span className="xs f3">{tr('Робот')}</span><span className="xs f3">{tr('Люди')}</span>{Object.entries(OFFER).map(([k, v]) => <Fragment key={k}><span>{v}</span><b>{num(src?.makon.by_status[k] ?? 0)}</b><b>{num(src?.people.by_status[k] ?? 0)}</b></Fragment>)}</div>
+                    {s.auto && <div className="xs f3" style={{ marginTop: 10 }}>{tr('Робот предлагает только собранные объявления (парсеры, каналы) с оценкой от {minScore}/100, не больше {perDay} в день на заявку.', { minScore: s.auto.minScore, perDay: s.auto.perDay })}</div>}
                   </div>
                   <div className="card beige">
-                    <CardHead title="Квоты на заявку в день" sub="меняются в «Настройках»" />
+                    <CardHead title={tr('Квоты на заявку в день')} sub={tr('меняются в «Настройках»')} />
                     <div className="kv2">{Object.entries(s.quota).map(([k, v]) => <Fragment key={k}><span>{FROM[k] ?? k}</span><b>{v}</b></Fragment>)}</div>
                   </div>
                 </div>
@@ -224,14 +225,14 @@ function RecentOffers() {
   return (
     <div className="card p0" style={{ marginTop: 14 }}>
       <div className="row" style={{ padding: '14px 16px' }}>
-        <CardHead title="Последние предложения" sub={source === 'makon' ? 'Робот сам отправил клиентам по их Радару' : 'Отправили риелторы, агенты и хозяева'} />
+        <CardHead title={tr('Последние предложения')} sub={source === 'makon' ? tr('Робот сам отправил клиентам по их Радару') : tr('Отправили риелторы, агенты и хозяева')} />
         <span className="grow" />
-        <Seg value={source} onChange={v => { setSource(v); setCursor(null); }} options={[['makon', 'Робот (Подбор Makon)'], ['people', 'Риелторы и хозяева']]} />
+        <Seg value={source} onChange={v => { setSource(v); setCursor(null); }} options={[['makon', tr('Робот (Подбор Makon)')], ['people', tr('Риелторы и хозяева')]]} />
       </div>
       <Loaded load={load}>
-        {data => data.items.length === 0 ? <Empty icon="send" title="Пока нет предложений" text={source === 'makon' ? 'Робот подбирает раз в час (днём), для «Утром и вечером» — в 09:00 и 19:00.' : 'Риелторы и хозяева ещё ничего не отправили.'} /> : (
+        {data => data.items.length === 0 ? <Empty icon="send" title={tr('Пока нет предложений')} text={source === 'makon' ? tr('Робот подбирает раз в час (днём), для «Утром и вечером» — в 09:00 и 19:00.') : tr('Риелторы и хозяева ещё ничего не отправили.')} /> : (
           <div className="tbl">
-            <div className="th" style={{ gridTemplateColumns: COLS }}><span>Когда</span><span>Клиент</span><span>Заявка</span><span>Объявление</span><span>{source === 'makon' ? 'Оценка' : 'От кого'}</span><span>Статус</span></div>
+            <div className="th" style={{ gridTemplateColumns: COLS }}><span>{tr('Когда')}</span><span>{tr('Клиент')}</span><span>{tr('Заявка')}</span><span>{tr('Объявление')}</span><span>{source === 'makon' ? tr('Оценка') : tr('От кого')}</span><span>{tr('Статус')}</span></div>
             {data.items.map(o => (
               <div key={o.id} className="tr click" style={{ gridTemplateColumns: COLS }} onClick={() => navigate('/requests/' + o.request_id)}>
                 <span className="sm muted">{dt(o.created_at)}</span>
@@ -240,7 +241,7 @@ function RecentOffers() {
                   <div className="sm ellipsis">{names(o.request.district_ids)} · {roomsText(o.request.rooms)} · {priceText(o.request.price_min, o.request.price_max)}</div>
                   {o.message && <div className="xs f3 ellipsis" title={o.message}>{o.message}</div>}
                 </div>
-                <span className="sm" onClick={e => e.stopPropagation()}>{o.listing ? <Link to={'/listings/' + o.listing_id}>#{o.listing_id} · {usd(o.listing.price_usd)} · {o.listing.rooms === 0 ? 'студия' : o.listing.rooms + '-комн.'}{o.listing.district?.name ? ', ' + o.listing.district.name : ''}</Link> : '—'}</span>
+                <span className="sm" onClick={e => e.stopPropagation()}>{o.listing ? <Link to={'/listings/' + o.listing_id}>#{o.listing_id} · {usd(o.listing.price_usd)} · {o.listing.rooms === 0 ? tr('студия') : o.listing.rooms + tr('-комн.')}{o.listing.district?.name ? ', ' + o.listing.district.name : ''}</Link> : '—'}</span>
                 <span className="sm">{source === 'makon' ? (o.score ?? '—') : (o.from_name ?? FROM[o.from_kind] ?? '—')}</span>
                 <span><Pill kind={OFFER_PILL[o.status] ?? 'mu'} dot>{OFFER[o.status] ?? o.status}</Pill></span>
               </div>

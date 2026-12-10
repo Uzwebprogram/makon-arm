@@ -1,5 +1,6 @@
 import { accessToken } from './auth';
 import { mediaUrl } from './lib/media';
+import { getLang, tr } from './i18n';
 
 export const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8000';
 
@@ -43,20 +44,20 @@ export function api<T = any>(path: string, init: { method?: string; body?: unkno
 
 async function request<T>(path: string, init: { method?: string; body?: unknown }): Promise<T> {
   const token = await accessToken();
-  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': 'ru' };
+  const headers: Record<string, string> = { Accept: 'application/json', 'Accept-Language': getLang() };
   if (token) headers.Authorization = 'Bearer ' + token;
   if (init.body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
     res = await fetch(BASE + path, { method: init.method ?? 'GET', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
   } catch {
-    throw new ApiError(0, 'NETWORK', 'Нет связи с сервером. Проверьте подключение.');
+    throw new ApiError(0, 'NETWORK', tr('Нет связи с сервером. Проверьте подключение.'));
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const e = data?.error ?? {};
-    throw new ApiError(res.status, e.code ?? 'HTTP_' + res.status, e.message ?? 'Ошибка ' + res.status, e.details ?? {}, e.request_id);
+    throw new ApiError(res.status, e.code ?? 'HTTP_' + res.status, e.message ?? tr('Ошибка ') + res.status, e.details ?? {}, e.request_id);
   }
   return data as T;
 }
@@ -69,10 +70,10 @@ export const put = <T = any>(path: string, body: unknown) => api<T>(path, { meth
 export async function download(path: string, fallbackName: string): Promise<void> {
   const token = await accessToken();
   const res = await fetch(BASE + path, { headers: token ? { Authorization: 'Bearer ' + token } : {} }).catch(() => null);
-  if (!res) throw new ApiError(0, 'NETWORK', 'Нет связи с сервером. Проверьте подключение.');
+  if (!res) throw new ApiError(0, 'NETWORK', tr('Нет связи с сервером. Проверьте подключение.'));
   if (!res.ok) {
     const e = (await res.json().catch(() => null))?.error ?? {};
-    throw new ApiError(res.status, e.code ?? 'HTTP_' + res.status, e.message ?? 'Ошибка ' + res.status, e.details ?? {}, e.request_id);
+    throw new ApiError(res.status, e.code ?? 'HTTP_' + res.status, e.message ?? tr('Ошибка ') + res.status, e.details ?? {}, e.request_id);
   }
   const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName;
   const url = URL.createObjectURL(await res.blob());

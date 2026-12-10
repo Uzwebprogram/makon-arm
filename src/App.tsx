@@ -5,7 +5,7 @@ import { canSee, NAV_BY_ID, orderedNav, pathOf, type NavItem } from './nav';
 import { resolvedMode, toggleMode, useUi } from './theme';
 import { Appearance } from './pages/Appearance';
 import { Link, match, useLocation } from './router';
-import { App as AppContext, ErrorBoundary, Icon, initials, useToast } from './ui/kit';
+import { App as AppContext, ErrorBoundary, Icon, initials, LangSelect, useToast } from './ui/kit';
 import { Dashboard } from './pages/Dashboard';
 import { ListingCard, Listings } from './pages/Listings';
 import { Duplicates, Moderation } from './pages/Moderation';
@@ -21,6 +21,7 @@ import { AbTests, Campaigns, Collections, Marketing, Promo } from './pages/Growt
 import { Money, Payments, Plans } from './pages/Money';
 import { ParserCard, ParserRun, Parsers } from './pages/Parsers';
 import { Agents } from './pages/Agents';
+import { tr } from './i18n';
 
 type Page = { pattern: string; section: string; crumb?: string; render: (p: Record<string, string>) => ReactNode };
 
@@ -40,22 +41,22 @@ const PAGES: Page[] = [
   { pattern: '/plans', section: 'plans', render: () => <Plans /> },
   { pattern: '/payments', section: 'payments', render: () => <Payments /> },
   { pattern: '/listings', section: 'listings', render: () => <Listings /> },
-  { pattern: '/listings/:id', section: 'listings', crumb: 'Карточка объявления', render: p => <ListingCard id={p.id} /> },
+  { pattern: '/listings/:id', section: 'listings', crumb: tr('Карточка объявления'), render: p => <ListingCard id={p.id} /> },
   { pattern: '/moderation', section: 'moderation', render: () => <Moderation /> },
   { pattern: '/dups', section: 'dups', render: () => <Duplicates /> },
   { pattern: '/sources', section: 'sources', render: () => <Sources /> },
-  { pattern: '/sources/:id', section: 'sources', crumb: 'Карточка источника', render: p => <SourceCard id={p.id} /> },
+  { pattern: '/sources/:id', section: 'sources', crumb: tr('Карточка источника'), render: p => <SourceCard id={p.id} /> },
   { pattern: '/parsers', section: 'parsers', render: () => <Parsers /> },
-  { pattern: '/parsers/runs/:id', section: 'parsers', crumb: 'Запуск парсера', render: p => <ParserRun id={p.id} /> },
-  { pattern: '/parsers/:id', section: 'parsers', crumb: 'Карточка парсера', render: p => <ParserCard id={p.id} /> },
+  { pattern: '/parsers/runs/:id', section: 'parsers', crumb: tr('Запуск парсера'), render: p => <ParserRun id={p.id} /> },
+  { pattern: '/parsers/:id', section: 'parsers', crumb: tr('Карточка парсера'), render: p => <ParserCard id={p.id} /> },
   { pattern: '/pipeline', section: 'pipeline', render: () => <Pipeline /> },
   { pattern: '/dicts', section: 'dicts', render: () => <Districts /> },
   { pattern: '/clients', section: 'clients', render: () => <Clients /> },
-  { pattern: '/clients/:id', section: 'clients', crumb: 'Профиль клиента', render: p => <ClientCard id={p.id} /> },
+  { pattern: '/clients/:id', section: 'clients', crumb: tr('Профиль клиента'), render: p => <ClientCard id={p.id} /> },
   { pattern: '/agents', section: 'agents', render: () => <Agents /> },
   { pattern: '/realtors', section: 'realtors', render: () => <Realtors /> },
   { pattern: '/requests', section: 'requests', render: () => <Requests /> },
-  { pattern: '/requests/:id', section: 'requests', crumb: 'Заявка', render: p => <RequestCard id={p.id} /> },
+  { pattern: '/requests/:id', section: 'requests', crumb: tr('Заявка'), render: p => <RequestCard id={p.id} /> },
   { pattern: '/radar', section: 'radar', render: () => <Radar /> },
   { pattern: '/support', section: 'support', render: () => <Support /> },
   { pattern: '/content', section: 'content', render: () => <Content /> },
@@ -80,12 +81,12 @@ export function Root() {
   const [checked, setChecked] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
-    onSessionExpired(() => { setMe(null); setNotice('Сессия истекла. Войдите снова.'); });
+    onSessionExpired(() => { setMe(null); setNotice(tr('Сессия истекла. Войдите снова.')); });
     restore().then(setMe, (e: unknown) => setNotice(e instanceof Error ? e.message : null)).finally(() => setChecked(true));
   }, []);
-  if (!checked) return <div className="center"><span>Загрузка…</span></div>;
+  if (!checked) return <div className="center"><span>{tr('Загрузка…')}</span></div>;
   if (!me) return <Login onDone={s => { setNotice(null); setMe(s); }} notice={notice} />;
-  if (!me.roles.length) return <div className="center"><Icon n="lock" s={28} /><b style={{ color: '#fff' }}>У вашей учётной записи нет роли</b><span>Попросите администратора выдать роль.</span><button className="btn" onClick={signOut}>Выйти</button></div>;
+  if (!me.roles.length) return <div className="center"><Icon n="lock" s={28} /><b style={{ color: '#fff' }}>{tr('У вашей учётной записи нет роли')}</b><span>{tr('Попросите администратора выдать роль.')}</span><button className="btn" onClick={signOut}>{tr('Выйти')}</button></div>;
   return <Shell me={me} />;
 }
 
@@ -105,7 +106,7 @@ function Shell({ me }: { me: Staff }) {
   const allowed = !section || canSee(me.roles, section);
 
   useEffect(() => {
-    document.title = (nav ? nav.title + ' · ' : '') + 'Makon · Админ-панель';
+    document.title = (nav ? nav.title + ' · ' : '') + tr('Makon · Админ-панель');
     document.querySelector('.ct')?.scrollTo(0, 0);
   }, [path, nav]);
 
@@ -126,16 +127,16 @@ function Shell({ me }: { me: Staff }) {
       <div className={'app m-' + ui.menu + (menuOpen ? ' nav-open' : '')}>
         {ui.menu === 'top' && <TopNav groups={groups} section={section} me={me} />}
         {/* On phones the side menu is a drawer behind the menu button, whatever the menu position. */}
-        <aside className={'sb' + (ui.menu === 'top' ? ' sb-mobile' : '')} id="side-menu" aria-label="Меню">
+        <aside className={'sb' + (ui.menu === 'top' ? ' sb-mobile' : '')} id="side-menu" aria-label={tr('Меню')}>
           <div className="sb-logo">
             <span className="lg">M</span>
-            <div className="grow"><b>Makon</b><small>Админ-панель</small></div>
-            <button className="ic sm sb-x" onClick={() => setMenuOpen(false)} aria-label="Закрыть меню"><Icon n="x" s={16} /></button>
+            <div className="grow"><b>Makon</b><small>{tr('Админ-панель')}</small></div>
+            <button className="ic sm sb-x" onClick={() => setMenuOpen(false)} aria-label={tr('Закрыть меню')}><Icon n="x" s={16} /></button>
           </div>
           <nav className="sb-nav" onClick={e => (e.target as HTMLElement).closest("a") && setMenuOpen(false)}>
             {groups.map(([group, items]) => (
               <div key={group} style={{ display: 'contents' }}>
-                <div className="sb-g">{group}</div>
+                <div className="sb-g">{tr(group)}</div>
                 {items.map(i => <NavLink key={i.id} i={i} on={section === i.id} />)}
               </div>
             ))}
@@ -143,22 +144,23 @@ function Shell({ me }: { me: Staff }) {
           <div className="sb-me">
             <span className="av b4">{initials(me.name)}</span>
             <div className="grow"><b>{me.name || me.email}</b><small>{me.roles.map(r => ROLE_TITLE[r]).join(', ')}</small></div>
-            <button className="ic sm" onClick={signOut} title="Выйти" aria-label="Выйти"><Icon n="logout" s={15} /></button>
+            <button className="ic sm" onClick={signOut} title={tr('Выйти')} aria-label={tr('Выйти')}><Icon n="logout" s={15} /></button>
           </div>
         </aside>
         {menuOpen && <div className="sb-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
         <main className="main">
           <div className="tb">
-            <button className="ic tb-menu" onClick={() => setMenuOpen(true)} aria-label="Открыть меню" aria-controls="side-menu" aria-expanded={menuOpen}><Icon n="menu" s={18} /></button>
+            <button className="ic tb-menu" onClick={() => setMenuOpen(true)} aria-label={tr('Открыть меню')} aria-controls="side-menu" aria-expanded={menuOpen}><Icon n="menu" s={18} /></button>
             <div className="crumb">
               <Link to="/">Makon</Link>
               {nav && <><Icon n="right" s={12} />{page?.crumb ? <Link to={pathOf(nav.id)}>{nav.title}</Link> : <b>{nav.title}</b>}</>}
               {page?.crumb && <><Icon n="right" s={12} /><b>{page.crumb}</b></>}
             </div>
-            <button className="ic" onClick={toggleMode} title={dark ? 'Светлая тема' : 'Тёмная тема'} aria-label={dark ? 'Включить светлую тему' : 'Включить тёмную тему'}>
+            <LangSelect />
+            <button className="ic" onClick={toggleMode} title={dark ? tr('Светлая тема') : tr('Тёмная тема')} aria-label={dark ? tr('Включить светлую тему') : tr('Включить тёмную тему')}>
               <Icon n={dark ? 'sun' : 'moon'} s={17} />
             </button>
-            <Link to="/appearance" className={'ic' + (section === 'appearance' ? ' on' : '')} title="Внешний вид" aria-label="Внешний вид"><Icon n="palette" s={17} /></Link>
+            <Link to="/appearance" className={'ic' + (section === 'appearance' ? ' on' : '')} title={tr('Внешний вид')} aria-label={tr('Внешний вид')}><Icon n="palette" s={17} /></Link>
           </div>
           <div className="ct"><ErrorBoundary resetKey={path}>{body}</ErrorBoundary></div>
         </main>
@@ -173,7 +175,7 @@ function NavLink({ i, on }: { i: NavItem; on: boolean }) {
     <Link to={pathOf(i.id)} className={'sb-it' + (on ? ' on' : '')}>
       <span className="ib"><Icon n={i.icon} s={15} /></span>
       <span className="ellipsis">{i.title}</span>
-      {!i.ready && <span className="cnt soon">скоро</span>}
+      {!i.ready && <span className="cnt soon">{tr('скоро')}</span>}
     </Link>
   );
 }
@@ -185,7 +187,7 @@ function TopNav({ groups, section, me }: { groups: [string, NavItem[]][]; sectio
   useEffect(() => setOpen(null), [path]);
   return (
     <header className="tn">
-      <Link to="/" className="sb-logo"><span className="lg">M</span><div><b>Makon</b><small>Админ-панель</small></div></Link>
+      <Link to="/" className="sb-logo"><span className="lg">M</span><div><b>Makon</b><small>{tr('Админ-панель')}</small></div></Link>
       <nav className="tn-nav" onMouseLeave={() => setOpen(null)}>
         {groups.map(([group, items]) => {
           const active = items.some(i => i.id === section);
@@ -196,7 +198,7 @@ function TopNav({ groups, section, me }: { groups: [string, NavItem[]][]; sectio
           return (
             <div key={group} className="tn-w" onMouseEnter={() => setOpen(group)}>
               <button className={'tn-g' + (active ? ' on' : '')} aria-expanded={open === group} onClick={() => setOpen(open === group ? null : group)}>
-                {group}<Icon n="down" s={13} />
+                {tr(group)}<Icon n="down" s={13} />
               </button>
               {open === group && (
                 <div className="tn-pop" role="menu">
@@ -213,7 +215,7 @@ function TopNav({ groups, section, me }: { groups: [string, NavItem[]][]; sectio
       </nav>
       <div className="tn-me">
         <span className="av b4">{initials(me.name)}</span>
-        <button className="ic sm" onClick={signOut} title="Выйти" aria-label="Выйти"><Icon n="logout" s={15} /></button>
+        <button className="ic sm" onClick={signOut} title={tr('Выйти')} aria-label={tr('Выйти')}><Icon n="logout" s={15} /></button>
       </div>
     </header>
   );

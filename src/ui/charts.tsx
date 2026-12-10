@@ -1,5 +1,6 @@
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ACCENTS, resolvedMode, useUi } from '../theme';
+import { locale, tr } from '../i18n';
 
 /** Chart colours: the accent (black by day, milky cream at night) and tan from the admin palette. */
 export const C = { ink: '#141414', tan: '#C9BBA5', grid: '#ECE4D6', axis: '#8A8378' };
@@ -26,8 +27,8 @@ function useColors() {
 export type Series = { key: string; name: string; color?: string };
 
 /** Short tick labels for big numbers: 1 500 000 → 1,5 млн. */
-export const compact = (v: number) => (Math.abs(v) >= 1e6 ? (Math.round(v / 1e5) / 10).toString().replace('.', ',') + ' млн' : Math.abs(v) >= 1e4 ? Math.round(v / 1e3) + ' тыс' : String(v));
-const fmtTip = (v: unknown) => (typeof v === 'number' ? new Intl.NumberFormat('ru-RU').format(v) : String(v));
+export const compact = (v: number) => (Math.abs(v) >= 1e6 ? (Math.round(v / 1e5) / 10).toString().replace('.', ',') + tr(' млн') : Math.abs(v) >= 1e4 ? Math.round(v / 1e3) + tr(' тыс') : String(v));
+const fmtTip = (v: unknown) => (typeof v === 'number' ? new Intl.NumberFormat(locale()).format(v) : String(v));
 
 
 /** Grouped bars over a category axis (days, districts…). */

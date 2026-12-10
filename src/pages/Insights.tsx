@@ -3,9 +3,10 @@ import { api, download, post } from '../api';
 import { hasRole } from '../auth';
 import { Bars, Lines } from '../ui/charts';
 import { ago, CardHead, Empty, Icon, Kpi, Loaded, num, OWNER_KIND, PageHead, Pill, roomsTitle, Seg, useApp, useLoad, usd } from '../ui/kit';
+import { tr } from '../i18n';
 
 type Period = '7' | '30' | '90';
-const PERIODS: [Period, string][] = [['7', '7 дней'], ['30', '30 дней'], ['90', '90 дней']];
+const PERIODS: [Period, string][] = [['7', tr('7 дней')], ['30', tr('30 дней')], ['90', tr('90 дней')]];
 const settle = <T,>(p: Promise<T>) => p.then(v => v, () => undefined);
 const sum = <T,>(rows: T[], k: keyof T) => rows.reduce((a, r) => a + Number(r[k] ?? 0), 0);
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : '—');
@@ -21,9 +22,9 @@ type AA = { daily: { day: string; signups: number; active: number; mau: number }
 type RA = { daily: { day: string; requests: number; matches: number; offers: number; notifications: number; found_here: number }[]; funnel: { requests: number; with_matches: number; with_offers: number; contact_opened: number; found_here: number }; close_reasons: { reason: string; requests: number }[] };
 
 const short = (d: string) => d.slice(5);
-const LANG: Record<string, string> = { ru: 'Русский', uz: 'Oʻzbekcha', en: 'English' };
-const KIND: Record<string, string> = { client: 'Клиенты', owner: 'Хозяева', realtor: 'Риелторы' };
-const CLOSE: Record<string, string> = { found_here: 'Нашли у нас', found_elsewhere: 'Нашли в другом месте', not_needed: 'Уже не нужно', other: 'Другое' };
+const LANG: Record<string, string> = { ru: tr('Русский'), uz: 'Oʻzbekcha', en: 'English' };
+const KIND: Record<string, string> = { client: tr('Клиенты'), owner: tr('Хозяева'), realtor: tr('Риелторы') };
+const CLOSE: Record<string, string> = { found_here: tr('Нашли у нас'), found_elsewhere: tr('Нашли в другом месте'), not_needed: tr('Уже не нужно'), other: tr('Другое') };
 
 // ---- Аналитика ---------------------------------------------------------------------------------
 export function Analytics() {
@@ -37,7 +38,7 @@ export function Analytics() {
   }, [period]);
   return (
     <>
-      <PageHead title="Аналитика" sub="Каталог, пользователи и Радар за выбранный период">
+      <PageHead title={tr('Аналитика')} sub={tr('Каталог, пользователи и Радар за выбранный период')}>
         <Seg value={period} onChange={setPeriod} options={PERIODS} />
       </PageHead>
       <Loaded load={load} rows={8}>{d => <AnalyticsBody {...d} />}</Loaded>
@@ -46,26 +47,26 @@ export function Analytics() {
 }
 
 function AnalyticsBody({ l, a, r }: { l?: LA; a?: AA; r?: RA }) {
-  if (!l && !a && !r) return <Empty icon="lock" title="Нет данных" text="Для аналитики нужна роль аналитика, маркетолога или финансиста." />;
+  if (!l && !a && !r) return <Empty icon="lock" title={tr('Нет данных')} text={tr('Для аналитики нужна роль аналитика, маркетолога или финансиста.')} />;
   const last = a?.daily[a.daily.length - 1];
   return (
     <>
       <div className="g4">
-        <Kpi dark icon="home" label="Новые объявления" value={num(l ? sum(l.daily, 'listings') : null)} note={l ? `${num(sum(l.daily, 'posts'))} постов из каналов` : undefined} />
-        <Kpi icon="users" label="Новые пользователи" value={num(a ? sum(a.daily, 'signups') : null)} note={last ? `сегодня активны ${num(last.active)} · MAU ${num(last.mau)}` : undefined} />
-        <Kpi icon="phone" label="Открытия контактов" value={num(l ? sum(l.daily, 'contacts') : null)} note={l ? `${num(sum(l.daily, 'favorites'))} добавлений в избранное` : undefined} />
-        <Kpi icon="radar" label="Заявки в Радар" value={num(r?.funnel.requests)} note={r ? `${num(r.funnel.found_here)} нашли квартиру у нас` : undefined} />
+        <Kpi dark icon="home" label={tr('Новые объявления')} value={num(l ? sum(l.daily, 'listings') : null)} note={l ? tr('{0} постов из каналов', { '0': num(sum(l.daily, 'posts')) }) : undefined} />
+        <Kpi icon="users" label={tr('Новые пользователи')} value={num(a ? sum(a.daily, 'signups') : null)} note={last ? tr('сегодня активны {0} · MAU {1}', { '0': num(last.active), '1': num(last.mau) }) : undefined} />
+        <Kpi icon="phone" label={tr('Открытия контактов')} value={num(l ? sum(l.daily, 'contacts') : null)} note={l ? tr('{0} добавлений в избранное', { '0': num(sum(l.daily, 'favorites')) }) : undefined} />
+        <Kpi icon="radar" label={tr('Заявки в Радар')} value={num(r?.funnel.requests)} note={r ? tr('{0} нашли квартиру у нас', { '0': num(r.funnel.found_here) }) : undefined} />
       </div>
 
       {l && (
         <div className="g21">
           <div className="card">
-            <CardHead title="Поток объявлений" sub="новые карточки и посты из каналов по дням" />
-            <Bars data={l.daily.map(d => ({ ...d, day: short(d.day) }))} x="day" series={[{ key: 'listings', name: 'Карточки' }, { key: 'posts', name: 'Посты' }]} />
+            <CardHead title={tr('Поток объявлений')} sub={tr('новые карточки и посты из каналов по дням')} />
+            <Bars data={l.daily.map(d => ({ ...d, day: short(d.day) }))} x="day" series={[{ key: 'listings', name: tr('Карточки') }, { key: 'posts', name: tr('Посты') }]} />
           </div>
           <div className="card">
-            <CardHead title="Кто сдаёт" sub="активные объявления" />
-            <Bars data={l.by_owner.map(o => ({ who: OWNER_KIND[o.owner_kind] ?? o.owner_kind, listings: o.listings }))} x="who" series={[{ key: 'listings', name: 'Объявления' }]} legend={false} />
+            <CardHead title={tr('Кто сдаёт')} sub={tr('активные объявления')} />
+            <Bars data={l.by_owner.map(o => ({ who: OWNER_KIND[o.owner_kind] ?? o.owner_kind, listings: o.listings }))} x="who" series={[{ key: 'listings', name: tr('Объявления') }]} legend={false} />
           </div>
         </div>
       )}
@@ -74,14 +75,14 @@ function AnalyticsBody({ l, a, r }: { l?: LA; a?: AA; r?: RA }) {
         <div className="g2">
           {l && (
             <div className="card">
-              <CardHead title="Интерес к объявлениям" sub="открытия контактов, избранное и жалобы" />
-              <Lines data={l.daily.map(d => ({ ...d, day: short(d.day) }))} x="day" series={[{ key: 'contacts', name: 'Контакты' }, { key: 'favorites', name: 'Избранное' }, { key: 'reports', name: 'Жалобы', color: '#8A8378' }]} />
+              <CardHead title={tr('Интерес к объявлениям')} sub={tr('открытия контактов, избранное и жалобы')} />
+              <Lines data={l.daily.map(d => ({ ...d, day: short(d.day) }))} x="day" series={[{ key: 'contacts', name: tr('Контакты') }, { key: 'favorites', name: tr('Избранное') }, { key: 'reports', name: tr('Жалобы'), color: '#8A8378' }]} />
             </div>
           )}
           {a && (
             <div className="card">
-              <CardHead title="Пользователи" sub="регистрации и активные за день" />
-              <Lines data={a.daily.map(d => ({ ...d, day: short(d.day) }))} x="day" series={[{ key: 'active', name: 'Активные' }, { key: 'signups', name: 'Регистрации' }]} />
+              <CardHead title={tr('Пользователи')} sub={tr('регистрации и активные за день')} />
+              <Lines data={a.daily.map(d => ({ ...d, day: short(d.day) }))} x="day" series={[{ key: 'active', name: tr('Активные') }, { key: 'signups', name: tr('Регистрации') }]} />
             </div>
           )}
         </div>
@@ -90,16 +91,16 @@ function AnalyticsBody({ l, a, r }: { l?: LA; a?: AA; r?: RA }) {
       {l && (
         <div className="g2">
           <div className="card">
-            <CardHead title="Медианная цена новых объявлений" sub="аренда, USD в месяц" />
-            <Lines data={l.daily.filter(d => d.median_price !== null).map(d => ({ day: short(d.day), median: d.median_price }))} x="day" series={[{ key: 'median', name: 'Медиана, $' }]} />
+            <CardHead title={tr('Медианная цена новых объявлений')} sub={tr('аренда, USD в месяц')} />
+            <Lines data={l.daily.filter(d => d.median_price !== null).map(d => ({ day: short(d.day), median: d.median_price }))} x="day" series={[{ key: 'median', name: tr('Медиана, $') }]} />
           </div>
           <div className="card p0">
-            <div style={{ padding: '18px 20px 0' }}><CardHead title="По числу комнат" sub="активные объявления" /></div>
-            <div className="th" style={{ gridTemplateColumns: '1.2fr 1fr 1fr 1fr' }}><span>Комнат</span><span>Объявл.</span><span>Медиана</span><span>Ср. площадь</span></div>
+            <div style={{ padding: '18px 20px 0' }}><CardHead title={tr('По числу комнат')} sub={tr('активные объявления')} /></div>
+            <div className="th" style={{ gridTemplateColumns: '1.2fr 1fr 1fr 1fr' }}><span>{tr('Комнат')}</span><span>{tr('Объявл.')}</span><span>{tr('Медиана')}</span><span>{tr('Ср. площадь')}</span></div>
             {l.by_rooms.map(x => (
-              <div key={x.rooms} className="tr" style={{ gridTemplateColumns: '1.2fr 1fr 1fr 1fr' }}><b className="sb6">{roomsTitle(x.rooms)}</b><span>{num(x.listings)}</span><span>{usd(x.median_price)}</span><span>{x.avg_area ? x.avg_area + ' м²' : '—'}</span></div>
+              <div key={x.rooms} className="tr" style={{ gridTemplateColumns: '1.2fr 1fr 1fr 1fr' }}><b className="sb6">{roomsTitle(x.rooms)}</b><span>{num(x.listings)}</span><span>{usd(x.median_price)}</span><span>{x.avg_area ? x.avg_area + tr(' м²') : '—'}</span></div>
             ))}
-            {!l.by_rooms.length && <div style={{ padding: 20 }} className="muted sm">Пока нет объявлений.</div>}
+            {!l.by_rooms.length && <div style={{ padding: 20 }} className="muted sm">{tr('Пока нет объявлений.')}</div>}
           </div>
         </div>
       )}
@@ -107,13 +108,13 @@ function AnalyticsBody({ l, a, r }: { l?: LA; a?: AA; r?: RA }) {
       {r && (
         <div className="g21">
           <div className="card">
-            <CardHead title="Радар по дням" sub="заявки, совпадения, предложения и уведомления" />
-            <Bars data={r.daily.map(d => ({ ...d, day: short(d.day) }))} x="day" series={[{ key: 'requests', name: 'Заявки' }, { key: 'matches', name: 'Совпадения' }, { key: 'offers', name: 'Предложения', color: '#8A8378' }]} />
+            <CardHead title={tr('Радар по дням')} sub={tr('заявки, совпадения, предложения и уведомления')} />
+            <Bars data={r.daily.map(d => ({ ...d, day: short(d.day) }))} x="day" series={[{ key: 'requests', name: tr('Заявки') }, { key: 'matches', name: tr('Совпадения') }, { key: 'offers', name: tr('Предложения'), color: '#8A8378' }]} />
           </div>
           <div className="card">
-            <CardHead title="Воронка Радара" sub="заявки за период" />
+            <CardHead title={tr('Воронка Радара')} sub={tr('заявки за период')} />
             <div className="col" style={{ gap: 10 }}>
-              {([['Создали заявку', r.funnel.requests], ['Получили совпадения', r.funnel.with_matches], ['Получили предложения', r.funnel.with_offers], ['Открыли контакт', r.funnel.contact_opened], ['Нашли квартиру у нас', r.funnel.found_here]] as [string, number][]).map(([t, n]) => (
+              {([[tr('Создали заявку'), r.funnel.requests], [tr('Получили совпадения'), r.funnel.with_matches], [tr('Получили предложения'), r.funnel.with_offers], [tr('Открыли контакт'), r.funnel.contact_opened], [tr('Нашли квартиру у нас'), r.funnel.found_here]] as [string, number][]).map(([t, n]) => (
                 <div key={t} className="col" style={{ gap: 6 }}>
                   <div className="row between sm"><span>{t}</span><b>{num(n)} · {pct(n, r.funnel.requests)}</b></div>
                   <div className="prog"><i style={{ width: (r.funnel.requests ? (n / r.funnel.requests) * 100 : 0) + '%' }} /></div>
@@ -127,8 +128,8 @@ function AnalyticsBody({ l, a, r }: { l?: LA; a?: AA; r?: RA }) {
       <div className="g2">
         {l && (
           <div className="card p0">
-            <div style={{ padding: '18px 20px 0' }}><CardHead title="Районы" sub="активные объявления и открытия контактов за период" /></div>
-            <div className="th" style={{ gridTemplateColumns: '1.6fr .8fr .9fr .9fr' }}><span>Район</span><span>Объявл.</span><span>Медиана</span><span>Контакты</span></div>
+            <div style={{ padding: '18px 20px 0' }}><CardHead title={tr('Районы')} sub={tr('активные объявления и открытия контактов за период')} /></div>
+            <div className="th" style={{ gridTemplateColumns: '1.6fr .8fr .9fr .9fr' }}><span>{tr('Район')}</span><span>{tr('Объявл.')}</span><span>{tr('Медиана')}</span><span>{tr('Контакты')}</span></div>
             {l.by_district.map(d => (
               <div key={d.district} className="tr" style={{ gridTemplateColumns: '1.6fr .8fr .9fr .9fr' }}><b className="sb6">{d.district}</b><span>{num(d.listings)}</span><span>{usd(d.median_price)}</span><span>{num(d.contacts)}</span></div>
             ))}
@@ -137,10 +138,10 @@ function AnalyticsBody({ l, a, r }: { l?: LA; a?: AA; r?: RA }) {
         <div className="col" style={{ gap: 14 }}>
           {a && (
             <div className="card">
-              <CardHead title="Возврат пользователей" sub="доля недельной когорты, вернувшейся через 7+ дней" />
+              <CardHead title={tr('Возврат пользователей')} sub={tr('доля недельной когорты, вернувшейся через 7+ дней')} />
               {a.cohorts.length ? (
-                <Bars data={a.cohorts.map(c => ({ week: short(c.week), signups: c.signups, returned: c.returned }))} x="week" series={[{ key: 'signups', name: 'Регистрации' }, { key: 'returned', name: 'Вернулись' }]} height={180} />
-              ) : <span className="muted sm">Пока нет регистраций за период.</span>}
+                <Bars data={a.cohorts.map(c => ({ week: short(c.week), signups: c.signups, returned: c.returned }))} x="week" series={[{ key: 'signups', name: tr('Регистрации') }, { key: 'returned', name: tr('Вернулись') }]} height={180} />
+              ) : <span className="muted sm">{tr('Пока нет регистраций за период.')}</span>}
               <div className="row wrap sm" style={{ gap: 8, marginTop: 10 }}>
                 {a.by_lang.map(x => <Pill key={x.lang}>{LANG[x.lang] ?? x.lang}: {num(x.accounts)}</Pill>)}
                 {a.by_kind.map(x => <Pill key={x.kind} kind="tn">{KIND[x.kind] ?? x.kind}: {num(x.accounts)}</Pill>)}
@@ -149,17 +150,17 @@ function AnalyticsBody({ l, a, r }: { l?: LA; a?: AA; r?: RA }) {
           )}
           {l && (
             <div className="card p0">
-              <div style={{ padding: '18px 20px 0' }}><CardHead title="Самые востребованные" sub="по открытиям контакта и избранному" /></div>
-              <div className="th" style={{ gridTemplateColumns: '.7fr 1.4fr .8fr .8fr .8fr' }}><span>№</span><span>Квартира</span><span>Цена</span><span>Контакты</span><span>Избр.</span></div>
+              <div style={{ padding: '18px 20px 0' }}><CardHead title={tr('Самые востребованные')} sub={tr('по открытиям контакта и избранному')} /></div>
+              <div className="th" style={{ gridTemplateColumns: '.7fr 1.4fr .8fr .8fr .8fr' }}><span>№</span><span>{tr('Квартира')}</span><span>{tr('Цена')}</span><span>{tr('Контакты')}</span><span>{tr('Избр.')}</span></div>
               {l.top.map(t => (
                 <div key={t.id} className="tr" style={{ gridTemplateColumns: '.7fr 1.4fr .8fr .8fr .8fr' }}><span className="mono">{t.id}</span><span>{roomsTitle(t.rooms)} · {t.district ?? '—'}</span><span>{usd(t.price_usd)}</span><span>{num(t.contacts)}</span><span>{num(t.favorites)}</span></div>
               ))}
-              {!l.top.length && <div style={{ padding: 20 }} className="muted sm">Пока нет данных.</div>}
+              {!l.top.length && <div style={{ padding: 20 }} className="muted sm">{tr('Пока нет данных.')}</div>}
             </div>
           )}
           {r && r.close_reasons.length > 0 && (
             <div className="card">
-              <CardHead title="Почему закрывают заявки" sub="за период" />
+              <CardHead title={tr('Почему закрывают заявки')} sub={tr('за период')} />
               <div className="kv2">{r.close_reasons.map(c => <Fragment key={c.reason}><span>{CLOSE[c.reason] ?? c.reason}</span><b>{num(c.requests)}</b></Fragment>)}</div>
             </div>
           )}
@@ -171,10 +172,10 @@ function AnalyticsBody({ l, a, r }: { l?: LA; a?: AA; r?: RA }) {
 
 // ---- Отчёты ------------------------------------------------------------------------------------
 const REPORTS: { id: string; title: string; text: string; path: string; periods: boolean; roles: Parameters<typeof hasRole>[1] }[] = [
-  { id: 'listings', title: 'Объявления', text: 'Все карточки за период: цена, район, кто сдаёт, отклонение от рынка, каналы, открытия контакта и избранное.', path: '/v1/admin/export/listings.csv', periods: true, roles: ['ANALYST', 'MARKETER', 'FINANCE', 'MODERATOR'] },
-  { id: 'clients', title: 'Пользователи', text: 'Аккаунты мини-приложения: язык, тип, статус, проверка риелтора, дата регистрации и число активных дней.', path: '/v1/admin/export/clients.csv', periods: false, roles: ['ANALYST', 'MARKETER', 'FINANCE', 'SUPPORT'] },
-  { id: 'requests', title: 'Заявки Радара', text: 'Сохранённые поиски клиентов: районы, комнаты, бюджет, статус, причина закрытия, совпадения и предложения.', path: '/v1/admin/export/requests.csv', periods: true, roles: ['ANALYST', 'MARKETER', 'FINANCE', 'SUPPORT', 'MODERATOR'] },
-  { id: 'runs', title: 'Запуски конвейера', text: 'Каждый опрос канала: сколько постов пришло, сколько стало карточками и повторами, ошибки.', path: '/v1/admin/export/pipeline-runs.csv', periods: true, roles: ['ANALYST'] },
+  { id: 'listings', title: tr('Объявления'), text: tr('Все карточки за период: цена, район, кто сдаёт, отклонение от рынка, каналы, открытия контакта и избранное.'), path: '/v1/admin/export/listings.csv', periods: true, roles: ['ANALYST', 'MARKETER', 'FINANCE', 'MODERATOR'] },
+  { id: 'clients', title: tr('Пользователи'), text: tr('Аккаунты мини-приложения: язык, тип, статус, проверка риелтора, дата регистрации и число активных дней.'), path: '/v1/admin/export/clients.csv', periods: false, roles: ['ANALYST', 'MARKETER', 'FINANCE', 'SUPPORT'] },
+  { id: 'requests', title: tr('Заявки Радара'), text: tr('Сохранённые поиски клиентов: районы, комнаты, бюджет, статус, причина закрытия, совпадения и предложения.'), path: '/v1/admin/export/requests.csv', periods: true, roles: ['ANALYST', 'MARKETER', 'FINANCE', 'SUPPORT', 'MODERATOR'] },
+  { id: 'runs', title: tr('Запуски конвейера'), text: tr('Каждый опрос канала: сколько постов пришло, сколько стало карточками и повторами, ошибки.'), path: '/v1/admin/export/pipeline-runs.csv', periods: true, roles: ['ANALYST'] },
 ];
 
 export function Reports() {
@@ -185,9 +186,9 @@ export function Reports() {
     setBusy(r.id);
     try {
       await download(r.path + (r.periods ? '?days=' + period : ''), `makon-${r.id}.csv`);
-      toast('Отчёт скачан');
+      toast(tr('Отчёт скачан'));
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Не удалось скачать отчёт');
+      toast(e instanceof Error ? e.message : tr('Не удалось скачать отчёт'));
     } finally {
       setBusy(null);
     }
@@ -195,16 +196,16 @@ export function Reports() {
   const list = REPORTS.filter(r => hasRole(me, r.roles));
   return (
     <>
-      <PageHead title="Отчёты" sub="Выгрузки в CSV: открываются в Excel и Google Таблицах">
+      <PageHead title={tr('Отчёты')} sub={tr('Выгрузки в CSV: открываются в Excel и Google Таблицах')}>
         <Seg value={period} onChange={setPeriod} options={PERIODS} />
       </PageHead>
-      {!list.length ? <Empty icon="lock" title="Нет доступных отчётов" text="Отчёты доступны аналитикам, маркетологам и финансистам." /> : (
+      {!list.length ? <Empty icon="lock" title={tr('Нет доступных отчётов')} text={tr('Отчёты доступны аналитикам, маркетологам и финансистам.')} /> : (
         <div className="g2">
           {list.map(r => (
             <div key={r.id} className="card col" style={{ gap: 12 }}>
-              <div className="row" style={{ gap: 12 }}><span className="av dk"><Icon n="file" s={16} /></span><div className="grow"><b>{r.title}</b><div className="xs f3">{r.periods ? `за ${period} дней` : 'все записи'}</div></div></div>
+              <div className="row" style={{ gap: 12 }}><span className="av dk"><Icon n="file" s={16} /></span><div className="grow"><b>{r.title}</b><div className="xs f3">{r.periods ? tr('за {period} дней', { period }) : tr('все записи')}</div></div></div>
               <p className="sm muted" style={{ lineHeight: 1.5 }}>{r.text}</p>
-              <div><button className="btn bp" disabled={busy !== null} onClick={() => void get(r)}><Icon n="download" s={15} />{busy === r.id ? 'Готовим…' : 'Скачать CSV'}</button></div>
+              <div><button className="btn bp" disabled={busy !== null} onClick={() => void get(r)}><Icon n="download" s={15} />{busy === r.id ? tr('Готовим…') : tr('Скачать CSV')}</button></div>
             </div>
           ))}
         </div>
@@ -216,7 +217,7 @@ export function Reports() {
 // ---- Мониторинг --------------------------------------------------------------------------------
 type Monitor = { checked_at: string; services: { name: string; ok: boolean; status: number; ms: number; error?: string }[]; gateway: { uptime_s: number; rss_mb: number; node: string } };
 type PA = { daily: { day: string; posts_in: number; skipped: number; created: number; reposts: number; errors: number }[]; by_source: { id: number; handle: string; title: string; status: string; last_polled_at: string | null; posts_in: number; skipped: number; created: number; reposts: number; errors: number; failed_runs: number; last_error: string | null }[] };
-const SERVICE: Record<string, string> = { accounts: 'Аккаунты', listings: 'Объявления', radar: 'Радар', operations: 'Операции', bot: 'Telegram-бот', pipeline: 'Конвейер (разбор)', keycloak: 'Keycloak (вход)' };
+const SERVICE: Record<string, string> = { accounts: tr('Аккаунты'), listings: tr('Объявления'), radar: tr('Радар'), operations: tr('Операции'), bot: tr('Telegram-бот'), pipeline: tr('Конвейер (разбор)'), keycloak: tr('Keycloak (вход)') };
 
 export function Monitoring() {
   const load = useLoad(async () => {
@@ -225,8 +226,8 @@ export function Monitoring() {
   }, []);
   return (
     <>
-      <PageHead title="Мониторинг" sub="Состояние сервисов и сбора объявлений">
-        <button className="btn" onClick={load.reload}><Icon n="refresh" s={15} />Проверить</button>
+      <PageHead title={tr('Мониторинг')} sub={tr('Состояние сервисов и сбора объявлений')}>
+        <button className="btn" onClick={load.reload}><Icon n="refresh" s={15} />{tr('Проверить')}</button>
       </PageHead>
       <Loaded load={load} rows={6}>{({ m, p }) => {
         const down = m.services.filter(s => !s.ok);
@@ -234,39 +235,39 @@ export function Monitoring() {
         return (
           <>
             <div className="g4">
-              <Kpi dark icon="server" label="Сервисы" value={`${m.services.length - down.length} / ${m.services.length}`} note={down.length ? 'есть недоступные' : 'все отвечают'} />
-              <Kpi icon="clock" label="Время работы" value={Math.floor(m.gateway.uptime_s / 3600) + ' ч'} note={`память шлюза ${m.gateway.rss_mb} МБ`} />
-              <Kpi icon="rss" label="Каналы без опроса > 1 ч" value={num(stale.length)} note={p ? `из ${num(p.by_source.filter(s => s.status === 'active').length)} активных` : undefined} />
-              <Kpi icon="alert" label="Ошибки сбора за 7 дней" value={num(p ? sum(p.daily, 'errors') : null)} note={p ? `${num(sum(p.by_source, 'failed_runs'))} неудачных запусков` : undefined} />
+              <Kpi dark icon="server" label={tr('Сервисы')} value={`${m.services.length - down.length} / ${m.services.length}`} note={down.length ? tr('есть недоступные') : tr('все отвечают')} />
+              <Kpi icon="clock" label={tr('Время работы')} value={Math.floor(m.gateway.uptime_s / 3600) + tr(' ч')} note={tr('память шлюза {rss_mb} МБ', { rss_mb: m.gateway.rss_mb })} />
+              <Kpi icon="rss" label={tr('Каналы без опроса > 1 ч')} value={num(stale.length)} note={p ? tr('из {0} активных', { '0': num(p.by_source.filter(s => s.status === 'active').length) }) : undefined} />
+              <Kpi icon="alert" label={tr('Ошибки сбора за 7 дней')} value={num(p ? sum(p.daily, 'errors') : null)} note={p ? tr('{0} неудачных запусков', { '0': num(sum(p.by_source, 'failed_runs')) }) : undefined} />
             </div>
             <div className="g2">
               <div className="card p0">
-                <div style={{ padding: '18px 20px 0' }}><CardHead title="Сервисы" sub={`проверено ${ago(m.checked_at)}`} /></div>
-                <div className="th" style={{ gridTemplateColumns: '1.6fr 1fr .8fr' }}><span>Сервис</span><span>Состояние</span><span>Отклик</span></div>
+                <div style={{ padding: '18px 20px 0' }}><CardHead title={tr('Сервисы')} sub={tr('проверено {0}', { '0': ago(m.checked_at) })} /></div>
+                <div className="th" style={{ gridTemplateColumns: '1.6fr 1fr .8fr' }}><span>{tr('Сервис')}</span><span>{tr('Состояние')}</span><span>{tr('Отклик')}</span></div>
                 {m.services.map(s => (
                   <div key={s.name} className="tr" style={{ gridTemplateColumns: '1.6fr 1fr .8fr' }} title={s.error}>
                     <b className="sb6">{SERVICE[s.name] ?? s.name}</b>
-                    <span>{s.ok ? <Pill kind="dk" dot>Работает</Pill> : <Pill kind="out" dot>Недоступен{s.status ? ' · ' + s.status : ''}</Pill>}</span>
-                    <span className="mono">{s.ms} мс</span>
+                    <span>{s.ok ? <Pill kind="dk" dot>{tr('Работает')}</Pill> : <Pill kind="out" dot>{tr('Недоступен{0}', { '0': s.status ? ' · ' + s.status : '' })}</Pill>}</span>
+                    <span className="mono">{tr('{ms} мс', { ms: s.ms })}</span>
                   </div>
                 ))}
               </div>
               <div className="card">
-                <CardHead title="Сбор за 7 дней" sub="посты из каналов и что из них получилось" />
-                {p ? <Bars data={p.daily.map(d => ({ ...d, day: short(d.day) }))} x="day" series={[{ key: 'posts_in', name: 'Посты' }, { key: 'created', name: 'Новые карточки' }, { key: 'errors', name: 'Ошибки', color: '#8A8378' }]} /> : <span className="muted sm">Нет доступа к данным конвейера.</span>}
+                <CardHead title={tr('Сбор за 7 дней')} sub={tr('посты из каналов и что из них получилось')} />
+                {p ? <Bars data={p.daily.map(d => ({ ...d, day: short(d.day) }))} x="day" series={[{ key: 'posts_in', name: tr('Посты') }, { key: 'created', name: tr('Новые карточки') }, { key: 'errors', name: tr('Ошибки'), color: '#8A8378' }]} /> : <span className="muted sm">{tr('Нет доступа к данным конвейера.')}</span>}
               </div>
             </div>
             {p && (
               <div className="card p0">
-                <div style={{ padding: '18px 20px 0' }}><CardHead title="Каналы" sub="последний опрос и ошибки" /></div>
-                <div className="th" style={{ gridTemplateColumns: '1.4fr 1fr .7fr .7fr .7fr 2fr' }}><span>Канал</span><span>Опрошен</span><span>Посты</span><span>Карточки</span><span>Ошибки</span><span>Последняя ошибка</span></div>
+                <div style={{ padding: '18px 20px 0' }}><CardHead title={tr('Каналы')} sub={tr('последний опрос и ошибки')} /></div>
+                <div className="th" style={{ gridTemplateColumns: '1.4fr 1fr .7fr .7fr .7fr 2fr' }}><span>{tr('Канал')}</span><span>{tr('Опрошен')}</span><span>{tr('Посты')}</span><span>{tr('Карточки')}</span><span>{tr('Ошибки')}</span><span>{tr('Последняя ошибка')}</span></div>
                 {p.by_source.map(s => (
                   <div key={s.id} className="tr" style={{ gridTemplateColumns: '1.4fr 1fr .7fr .7fr .7fr 2fr' }}>
-                    <span className="mono">{s.handle}</span><span>{s.last_polled_at ? ago(s.last_polled_at) : 'ещё не опрашивался'}</span>
+                    <span className="mono">{s.handle}</span><span>{s.last_polled_at ? ago(s.last_polled_at) : tr('ещё не опрашивался')}</span>
                     <span>{num(s.posts_in)}</span><span>{num(s.created)}</span><span>{num(s.errors)}</span><span className="xs f3 ellipsis" title={s.last_error ?? ''}>{s.last_error ?? '—'}</span>
                   </div>
                 ))}
-                {!p.by_source.length && <div style={{ padding: 20 }} className="muted sm">Каналы не добавлены. Добавьте их в разделе «Источники».</div>}
+                {!p.by_source.length && <div style={{ padding: 20 }} className="muted sm">{tr('Каналы не добавлены. Добавьте их в разделе «Источники».')}</div>}
               </div>
             )}
           </>
@@ -279,12 +280,12 @@ export function Monitoring() {
 // ---- ИИ-разбор ---------------------------------------------------------------------------------
 type Extract = { ok: boolean; result: Record<string, unknown> & { skipped?: string } };
 const FIELD: [string, string, (v: unknown) => string][] = [
-  ['rooms', 'Комнат', v => roomsTitle(v as number)], ['price_usd', 'Цена', v => usd(v as number)], ['area', 'Площадь', v => (v ? v + ' м²' : '—')],
-  ['floor', 'Этаж', v => (v ?? '—') as string], ['floors', 'Этажность', v => (v ?? '—') as string], ['district_id', 'Район (id)', v => (v ?? 'не найден') as string],
-  ['landmark', 'Ориентир', v => (v ?? '—') as string], ['owner_kind', 'Кто сдаёт', v => OWNER_KIND[v as string] ?? String(v)],
-  ['commission_pct', 'Комиссия', v => (v === null || v === undefined ? '—' : v + '%')], ['phone', 'Телефон', v => (v ?? '—') as string], ['telegram', 'Telegram', v => (v ?? '—') as string],
+  ['rooms', tr('Комнат'), v => roomsTitle(v as number)], ['price_usd', tr('Цена'), v => usd(v as number)], ['area', tr('Площадь'), v => (v ? v + tr(' м²') : '—')],
+  ['floor', tr('Этаж'), v => (v ?? '—') as string], ['floors', tr('Этажность'), v => (v ?? '—') as string], ['district_id', tr('Район (id)'), v => (v ?? tr('не найден')) as string],
+  ['landmark', tr('Ориентир'), v => (v ?? '—') as string], ['owner_kind', tr('Кто сдаёт'), v => OWNER_KIND[v as string] ?? String(v)],
+  ['commission_pct', tr('Комиссия'), v => (v === null || v === undefined ? '—' : v + '%')], ['phone', tr('Телефон'), v => (v ?? '—') as string], ['telegram', 'Telegram', v => (v ?? '—') as string],
 ];
-const SKIP: Record<string, string> = { not_a_rental: 'не похоже на аренду квартиры', no_price: 'не найдена цена', no_rooms: 'не найдено число комнат', too_short: 'слишком короткий текст', sale_not_in_mvp: 'это продажа, а не аренда' };
+const SKIP: Record<string, string> = { not_a_rental: tr('не похоже на аренду квартиры'), no_price: tr('не найдена цена'), no_rooms: tr('не найдено число комнат'), too_short: tr('слишком короткий текст'), sale_not_in_mvp: tr('это продажа, а не аренда') };
 
 export function AiParse() {
   const { toast } = useApp();
@@ -295,21 +296,21 @@ export function AiParse() {
   const run = async () => {
     if (!text.trim()) return;
     setBusy(true);
-    try { setRes(await post<Extract>('/v1/admin/ai/extract', { text })); } catch (e) { toast(e instanceof Error ? e.message : 'Ошибка разбора'); } finally { setBusy(false); }
+    try { setRes(await post<Extract>('/v1/admin/ai/extract', { text })); } catch (e) { toast(e instanceof Error ? e.message : tr('Ошибка разбора')); } finally { setBusy(false); }
   };
   return (
     <>
-      <PageHead title="ИИ-разбор" sub="Как конвейер понимает посты из каналов: проверка на любом тексте и качество разбора" />
+      <PageHead title={tr('ИИ-разбор')} sub={tr('Как конвейер понимает посты из каналов: проверка на любом тексте и качество разбора')} />
       <div className="g2">
         <div className="card col" style={{ gap: 12 }}>
-          <CardHead title="Проверить пост" sub="вставьте текст объявления из Telegram" />
-          <textarea className="inp" rows={9} value={text} onChange={e => setText(e.target.value)} placeholder={'Сдаётся 2-комн. квартира, Юнусабад 4 кв.\n5/9 этаж, 62 м², евроремонт\nЦена: 550$\n+998 90 123 45 67'} />
-          <div><button className="btn bp" disabled={busy || !text.trim()} onClick={() => void run()}><Icon n="cpu" s={15} />{busy ? 'Разбираем…' : 'Разобрать'}</button></div>
+          <CardHead title={tr('Проверить пост')} sub={tr('вставьте текст объявления из Telegram')} />
+          <textarea className="inp" rows={9} value={text} onChange={e => setText(e.target.value)} placeholder={tr('Сдаётся 2-комн. квартира, Юнусабад 4 кв.\n5/9 этаж, 62 м², евроремонт\nЦена: 550$\n+998 90 123 45 67')} />
+          <div><button className="btn bp" disabled={busy || !text.trim()} onClick={() => void run()}><Icon n="cpu" s={15} />{busy ? tr('Разбираем…') : tr('Разобрать')}</button></div>
         </div>
         <div className="card">
-          <CardHead title="Результат" sub={res ? (res.ok ? 'пост станет карточкой объявления' : 'пост будет пропущен') : 'появится после разбора'} />
-          {!res ? <span className="muted sm">Здесь будут поля, которые конвейер извлечёт из текста.</span> : !res.ok ? (
-            <div className="alert"><Icon n="alert" s={18} /><span>Пропущен: {SKIP[String(res.result.skipped)] ?? String(res.result.skipped)}</span></div>
+          <CardHead title={tr('Результат')} sub={res ? (res.ok ? tr('пост станет карточкой объявления') : tr('пост будет пропущен')) : tr('появится после разбора')} />
+          {!res ? <span className="muted sm">{tr('Здесь будут поля, которые конвейер извлечёт из текста.')}</span> : !res.ok ? (
+            <div className="alert"><Icon n="alert" s={18} /><span>{tr('Пропущен: {0}', { '0': SKIP[String(res.result.skipped)] ?? String(res.result.skipped) })}</span></div>
           ) : (
             <div className="kv2">{FIELD.map(([k, t, f]) => <Fragment key={k}><span>{t}</span><b>{f(res.result[k])}</b></Fragment>)}</div>
           )}
@@ -323,20 +324,20 @@ export function AiParse() {
         return (
           <>
             <div className="g4">
-              <Kpi dark icon="inbox" label="Постов за 30 дней" value={num(inn)} />
-              <Kpi icon="check" label="Разобрано" value={pct(inn - skipped - errors, inn)} note={`${num(inn - skipped - errors)} постов`} />
-              <Kpi icon="eyeoff" label="Пропущено" value={pct(skipped, inn)} note="не аренда или без цены/комнат" />
-              <Kpi icon="alert" label="Ошибки записи" value={num(errors)} />
+              <Kpi dark icon="inbox" label={tr('Постов за 30 дней')} value={num(inn)} />
+              <Kpi icon="check" label={tr('Разобрано')} value={pct(inn - skipped - errors, inn)} note={tr('{0} постов', { '0': num(inn - skipped - errors) })} />
+              <Kpi icon="eyeoff" label={tr('Пропущено')} value={pct(skipped, inn)} note={tr('не аренда или без цены/комнат')} />
+              <Kpi icon="alert" label={tr('Ошибки записи')} value={num(errors)} />
             </div>
             <div className="card p0">
-              <div style={{ padding: '18px 20px 0' }}><CardHead title="Качество по каналам" sub="доля пропущенных постов показывает, где правила разбора не справляются" /></div>
-              <div className="th" style={{ gridTemplateColumns: '1.6fr .8fr .8fr .8fr .9fr' }}><span>Канал</span><span>Посты</span><span>Карточки</span><span>Повторы</span><span>Пропущено</span></div>
+              <div style={{ padding: '18px 20px 0' }}><CardHead title={tr('Качество по каналам')} sub={tr('доля пропущенных постов показывает, где правила разбора не справляются')} /></div>
+              <div className="th" style={{ gridTemplateColumns: '1.6fr .8fr .8fr .8fr .9fr' }}><span>{tr('Канал')}</span><span>{tr('Посты')}</span><span>{tr('Карточки')}</span><span>{tr('Повторы')}</span><span>{tr('Пропущено')}</span></div>
               {p.by_source.map(s => (
                 <div key={s.id} className="tr" style={{ gridTemplateColumns: '1.6fr .8fr .8fr .8fr .9fr' }}>
                   <span className="mono">{s.handle}</span><span>{num(s.posts_in)}</span><span>{num(s.created)}</span><span>{num(s.reposts)}</span><span>{pct(s.skipped, s.posts_in)}</span>
                 </div>
               ))}
-              {!p.by_source.length && <div style={{ padding: 20 }} className="muted sm">Каналы не добавлены.</div>}
+              {!p.by_source.length && <div style={{ padding: 20 }} className="muted sm">{tr('Каналы не добавлены.')}</div>}
             </div>
           </>
         );
