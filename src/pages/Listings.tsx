@@ -32,7 +32,7 @@ function PriceCheckButtons({ id, done }: { id: number; done: () => void }) {
   );
 }
 
-const HIDDEN_REASON: Record<string, string> = { price_rejected: tr('не опубликовано после проверки'), price_check: tr('ждёт проверки'), no_photo: tr('нет фото') };
+const HIDDEN_REASON: Record<string, string> = { price_rejected: tr('не опубликовано после проверки'), price_check: tr('ждёт проверки'), no_photo: tr('нет фото'), source_removed: tr('снято на сайте или удалено в канале (ночная проверка)') };
 /** Why a collected listing waits in «Не опубликованы для клиентов». */
 const REVIEW_REASON: Record<string, string> = { cheap: tr('Слишком дешёво'), no_photo: tr('Нет фото'), no_area: tr('Нет площади'), no_floor: tr('Нет этажа') };
 const reviewText = (r?: string[]) => (r?.length ? r : ['cheap']).map(x => (REVIEW_REASON[x] ?? x).toLowerCase()).join(', ');

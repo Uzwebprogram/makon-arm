@@ -12,7 +12,7 @@ import { tr } from '../i18n';
  * что стало с каждым объявлением, ошибки, отбор лучших и дубли (одна квартира на нескольких сайтах).
  */
 
-type Sel = { queued: number; published: number; duplicates: number; rejected: number };
+type Sel = { queued: number; published: number; duplicates: number; rejected: number; removed?: number };
 type Counts = Sel & { found: number; created: number; reposts: number; updated: number; skipped: number; failed: number; runs: number; failed_runs: number };
 type Run = {
   id: number; parser_id: number; site?: string; title?: string; trigger: 'schedule' | 'manual'; started_by: string | null; status: string;
@@ -31,9 +31,12 @@ const RUN_STATUS: Record<string, ['dk' | 'bg' | 'out' | 'mu' | 'tn', string]> = 
   running: ['tn', tr('Идёт')], ok: ['dk', tr('Успешно')], partial: ['bg', tr('С ошибками')], failed: ['out', tr('Ошибка')], stopped: ['mu', tr('Остановлен')],
 };
 const OUTCOME: Record<string, ['dk' | 'bg' | 'out' | 'mu' | 'tn', string]> = {
-  created: ['dk', tr('Новое')], updated: ['bg', tr('Обновлено')], repost: ['tn', tr('Повтор')], skipped: ['mu', tr('Пропущено')], failed: ['out', tr('Ошибка')], queued: ['tn', tr('На отбор')],
+  created: ['dk', tr('Новое')], updated: ['bg', tr('Обновлено')], repost: ['tn', tr('Повтор')], skipped: ['mu', tr('Пропущено')], failed: ['out', tr('Ошибка')], queued: ['tn', tr('На отбор')], removed: ['out', tr('Снято с источника')],
 };
 const isComplexes = (p: Parser) => p.config.kind === 'complexes';
+/** The nightly check of collected listings: it removes, it does not add. */
+const isRecheck = (p: Parser) => p.site === 'recheck';
+const nightly = (p: Parser) => tr('каждую ночь в {0}:00', { '0': String(Number(p.config.hour ?? 3)).padStart(2, '0') });
 /** New catalogue cards: straight from ingest, or published by the selection pass. */
 const fresh = (x: { created: number; published?: number }) => x.created + (x.published ?? 0);
 const selLine = (r: Partial<Sel>) => r.queued ? tr('на отбор {queued}: опубликовано {1}, дублей {2}, отклонено {3}', { queued: r.queued, '1': r.published ?? 0, '2': r.duplicates ?? 0, '3': r.rejected ?? 0 }) : null;
@@ -133,10 +136,12 @@ function HealthTable({ items, reload }: { items: Parser[]; reload: () => void })
             </div>
             <span title={hint}><Pill kind={tone} dot={tone === 'tn' || tone === 'dk'}>{label}</Pill></span>
             <span className="sm">{r ? <>{ago(r.started_at)}<div className="xs f3">{r.status === 'running' ? tr('стр. {pages}, найдено {found}', { pages: r.pages, found: r.found }) : tr('найдено {0} · {1}', { '0': num(r.found), '1': took(r) })}</div></> : '—'}</span>
-            <b>{num(fresh(p.day))}{p.day.queued ? <span className="xs f3"> / {num(p.day.queued)}</span> : null}</b>
-            <span className="sm">{isComplexes(p) ? '—' : `${num(p.day.duplicates)} / ${num(p.day.rejected)}`}</span>
+            {isRecheck(p)
+              ? <b title={tr('снято с источника за сутки')}>−{num(p.day.removed ?? 0)}</b>
+              : <b>{num(fresh(p.day))}{p.day.queued ? <span className="xs f3"> / {num(p.day.queued)}</span> : null}</b>}
+            <span className="sm">{isComplexes(p) || isRecheck(p) ? '—' : `${num(p.day.duplicates)} / ${num(p.day.rejected)}`}</span>
             <span className="sm" style={p.day.failed ? { color: 'var(--bad)', fontWeight: 700 } : undefined}>{num(p.day.failed)}</span>
-            <span className="xs f3">{p.status === 'paused' ? tr('на паузе') : p.run_requested_at ? tr('в очереди') : p.next_run_at && new Date(p.next_run_at) > new Date() ? dt(p.next_run_at) : tr('сейчас')}<div>{every(p.interval_minutes)}</div></span>
+            <span className="xs f3">{p.status === 'paused' ? tr('на паузе') : p.run_requested_at ? tr('в очереди') : isRecheck(p) ? nightly(p) : p.next_run_at && new Date(p.next_run_at) > new Date() ? dt(p.next_run_at) : tr('сейчас')}{!isRecheck(p) && <div>{every(p.interval_minutes)}</div>}</span>
             <RowActions p={p} reload={reload} />
           </div>
         );
@@ -186,7 +191,7 @@ function RunsTable({ runs, withSite }: { runs: Run[]; withSite?: boolean }) {
           {withSite && <b className="sm">{r.title ?? r.site}</b>}
           <span className="sm">{dt(r.started_at)}</span>
           <span className="xs f3 ellipsis">{r.trigger === 'manual' ? tr('вручную{0}', { '0': r.started_by ? ' · ' + r.started_by : '' }) : tr('расписание')}</span>
-          <span>{r.pages}</span><span>{num(r.found)}</span><b title={selLine(r) ?? undefined}>{num(fresh(r))}{r.queued ? <span className="xs f3"> / {r.queued}</span> : null}</b><span>{num(r.updated + r.reposts)}</span><span>{num(r.skipped + (r.duplicates ?? 0) + (r.rejected ?? 0))}</span>
+          <span>{r.pages}</span><span>{num(r.found)}</span>{r.removed ? <b title={tr('снято с источника')}>−{num(r.removed)}</b> : <b title={selLine(r) ?? undefined}>{num(fresh(r))}{r.queued ? <span className="xs f3"> / {r.queued}</span> : null}</b>}<span>{num(r.updated + r.reposts)}</span><span>{num(r.skipped + (r.duplicates ?? 0) + (r.rejected ?? 0))}</span>
           <span style={r.failed ? { color: 'var(--bad)', fontWeight: 700 } : undefined}>{num(r.failed)}</span>
           <span className="sm f3">{took(r)}</span>
           <span><RunPill s={r.status} /></span>
@@ -228,7 +233,8 @@ function Sites() {
       </PageHead>
       <Loaded load={load}>
         {({ items, daily }) => {
-          const sum = (k: keyof Counts) => items.reduce((a, p) => a + p.day[k], 0);
+          const sum = (k: keyof Counts) => items.filter(p => !isRecheck(p)).reduce((a, p) => a + (p.day[k] ?? 0), 0);
+          const removedDay = items.filter(isRecheck).reduce((a, p) => a + (p.day.removed ?? 0), 0);
           const problems = items.filter(p => health(p)[0] === 'out' || health(p)[0] === 'bg').length;
           const chart = Object.values(daily.reduce<Record<string, Record<string, number | string>>>((acc, d) => {
             const row = acc[d.day] ?? (acc[d.day] = { day: short(d.day) });
@@ -239,7 +245,7 @@ function Sites() {
             <>
               <div className="g4">
                 <Kpi dark icon="globe" label={tr('Сайтов работает')} value={tr('{length} из {length1}', { length: items.filter(p => health(p)[0] === 'dk' || health(p)[0] === 'tn').length, length1: items.length })} note={problems ? tr('требуют внимания: {problems}', { problems }) : live ? tr('сейчас идёт сбор') : tr('проблем нет')} />
-                <Kpi icon="home" label={tr('Новых карточек за сутки')} value={num(sum('created') + sum('published'))} note={tr('найдено: {0} · дублей не сохранено: {1}', { '0': num(sum('found')), '1': num(sum('duplicates')) })} />
+                <Kpi icon="home" label={tr('Новых карточек за сутки')} value={num(sum('created') + sum('published'))} note={tr('найдено: {0} · дублей не сохранено: {1} · снято с источника: {2}', { '0': num(sum('found')), '1': num(sum('duplicates')), '2': num(removedDay) })} />
                 <Kpi icon="refresh" label={tr('Обновлено за сутки')} value={num(sum('updated') + sum('reposts'))} note={tr('цена и «ещё на сайте»')} />
                 <Kpi icon="alert" label={tr('Ошибок за сутки')} value={num(sum('failed'))} note={tr('упавших запусков: {0}', { '0': sum('failed_runs') })} />
               </div>
@@ -292,12 +298,17 @@ export function ParserCard({ id }: { id: string }) {
             <Buttons p={p} reload={reload} onSettings={() => setSettings(true)} />
           </PageHead>
           {p.last_run?.status === 'running' && <RunProgress r={p.last_run} />}
-          <div className="g4">
+          {isRecheck(p) ? <div className="g4">
+            <Kpi dark icon="ban" label={tr('Снято за 7 дней')} value={num(p.week.removed ?? 0)} note={tr('за сутки: {0} · удалены на сайте или в канале', { '0': num(p.day.removed ?? 0) })} />
+            <Kpi icon="check" label={tr('На месте')} value={num(p.week.updated)} note={tr('за 7 дней')} />
+            <Kpi icon="filter" label={tr('Не проверить')} value={num(p.week.skipped)} note={tr('сайт закрыт для сервера или robots.txt')} />
+            <Kpi icon="alert" label={tr('Ошибок')} value={num(p.week.failed)} note={tr('запусков: {runs}, упало: {failed_runs}', { runs: p.week.runs, failed_runs: p.week.failed_runs })} />
+          </div> : <div className="g4">
             <Kpi dark icon="home" label={isComplexes(p) ? tr('ЖК добавлено за 7 дней') : tr('Новых за 7 дней')} value={num(fresh(p.week))} note={tr('за сутки: {0}{1}', { '0': num(fresh(p.day)), '1': p.week.queued ? tr(' · дублей {0}, отклонено {1}', { '0': num(p.week.duplicates), '1': num(p.week.rejected) }) : "" })} />
             <Kpi icon="refresh" label={tr('Обновлено')} value={num(p.week.updated + p.week.reposts)} note={tr('за 7 дней')} />
             <Kpi icon="filter" label={tr('Пропущено')} value={num(p.week.skipped)} note={tr('не подходит под фильтр')} />
             <Kpi icon="alert" label={tr('Ошибок')} value={num(p.week.failed)} note={tr('запусков: {runs}, упало: {failed_runs}', { runs: p.week.runs, failed_runs: p.week.failed_runs })} />
-          </div>
+          </div>}
           <div className="g31">
             <div className="card">
               <CardHead title={tr('По дням')} sub={tr('найдено, новые, обновлённые и ошибки')} />
