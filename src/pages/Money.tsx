@@ -3,7 +3,7 @@ import { api, ApiError, download, patch, post, qs } from '../api';
 import { canWrite } from '../lib/perm';
 import { setQuery, useLocation } from '../router';
 import { Bars, Lines } from '../ui/charts';
-import { CardHead, Confirm, Dialog, dt, Empty, FieldErr, fullName, Icon, Kpi, Loaded, num, PageHead, Pager, Pill, Seg, Skeleton, Toggle, useAction, useApp, useLoad } from '../ui/kit';
+import { CardHead, Confirm, Dialog, dt, Empty, FieldErr, fullName, Icon, Kpi, Loaded, num, PageHead, Pager, Pill, Seg, Skeleton, Toggle, useAction, useApp, useLoad, toNum } from '../ui/kit';
 
 /** Сумы: 1 250 000 сум. */
 const sum = (n: number | null | undefined) => (n === null || n === undefined ? '—' : num(Math.round(n)) + ' сум');
@@ -214,7 +214,7 @@ function PlanForm({ p, onClose, onDone }: { p: Plan | null; onClose: () => void;
   const [f, setF] = useState({ code: p?.code ?? '', name: p?.name ?? '', price: String(p?.price_uzs ?? ''), period: String(p?.period_days ?? 30), offers: p?.offers_per_day === null || p?.offers_per_day === undefined ? '' : String(p.offers_per_day),
     features: (p?.features ?? []).join('\n'), sort: String(p?.sort ?? 0), active: p?.active ?? true });
   const { busy, run } = useAction();
-  const body = { name: f.name.trim(), price_uzs: Number(f.price) || 0, period_days: Number(f.period) || 30, offers_per_day: f.offers.trim() ? Number(f.offers) : null,
+  const body = { name: f.name.trim(), price_uzs: toNum(f.price), period_days: toNum(f.period), offers_per_day: f.offers.trim() ? toNum(f.offers) : null,
     features: f.features.split('\n').map(s => s.trim()).filter(Boolean), sort: Number(f.sort) || 0 };
   const save = () => run(() => (p ? patch('/v1/admin/plans/' + p.code, { ...body, active: f.active })
     : post('/v1/admin/plans', { ...Object.fromEntries(Object.entries(body).filter(([, v]) => v !== null)), code: f.code.trim() })), 'Тариф сохранён').then(ok => ok && onDone());
@@ -310,7 +310,7 @@ function PaymentDialog({ onClose, onDone }: { onClose: () => void; onDone: () =>
   const [f, setF] = useState({ amount: '', method: 'transfer', reference: '', paid_at: new Date().toISOString().slice(0, 10), note: '', sub: '' });
   const subs = useLoad(() => (acc ? api<{ items: Sub[] }>('/v1/admin/subscriptions' + qs({ account_id: acc.id })) : Promise.resolve({ items: [] as Sub[] })), [acc?.id]);
   const { busy, run } = useAction();
-  const save = () => run(() => post('/v1/admin/payments', { account_id: acc!.id, amount_uzs: Number(f.amount), method: f.method, paid_at: f.paid_at,
+  const save = () => run(() => post('/v1/admin/payments', { account_id: acc!.id, amount_uzs: toNum(f.amount), method: f.method, paid_at: f.paid_at,
     ...(f.reference.trim() ? { reference: f.reference.trim() } : {}), ...(f.note.trim() ? { note: f.note.trim() } : {}), ...(f.sub ? { subscription_id: f.sub } : {}) }), 'Платёж внесён').then(ok => ok && onDone());
   return (
     <Dialog title="Внести платёж" onClose={onClose}>

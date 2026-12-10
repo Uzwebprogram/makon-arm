@@ -2,10 +2,14 @@ import { useEffect, useState } from 'react';
 import { api, img, patch, post, qs, type Page } from '../api';
 import { hasRole } from '../auth';
 import { Link, navigate, setQuery, useLocation } from '../router';
+import { LISTING_SITES, SITE_COLOR, SITE_LOGO, siteName } from '../sources';
 import { Bars } from '../ui/charts';
 import { CardHead, Dialog, Empty, Icon, Kpi, Loaded, PageHead, Pager, Pill, Seg, Toggle, ago, dt, num, roomsTitle, useAction, useApp, useLoad, usd, type Load } from '../ui/kit';
 
-/** «Парсеры»: сайты (OLX.uz, joymee.uz, top.johny.uz, uysot.uz), их расписание, запуски, что стало с каждым объявлением, ошибки и отбор лучших. */
+/**
+ * «Парсеры»: сайты (OLX, Joymee, Johny, Uybor, Realt24, MyIjara, Realting, Uysot), их состояние, расписание, запуски,
+ * что стало с каждым объявлением, ошибки, отбор лучших и дубли (одна квартира на нескольких сайтах).
+ */
 
 type Sel = { queued: number; published: number; duplicates: number; rejected: number };
 type Counts = Sel & { found: number; created: number; reposts: number; updated: number; skipped: number; failed: number; runs: number; failed_runs: number };
@@ -28,8 +32,6 @@ const RUN_STATUS: Record<string, ['dk' | 'bg' | 'out' | 'mu' | 'tn', string]> = 
 const OUTCOME: Record<string, ['dk' | 'bg' | 'out' | 'mu' | 'tn', string]> = {
   created: ['dk', 'Новое'], updated: ['bg', 'Обновлено'], repost: ['tn', 'Повтор'], skipped: ['mu', 'Пропущено'], failed: ['out', 'Ошибка'], queued: ['tn', 'На отбор'],
 };
-const SITE_LOGO: Record<string, string> = { olx: 'OLX', joymee: 'JM', johny: 'JT', uysot: 'UY' };
-const SITE_COLOR = ['#141414', '#8A6F4E', '#C9BBA5', '#5E5A54'];
 const isComplexes = (p: Parser) => p.config.kind === 'complexes';
 /** New catalogue cards: straight from ingest, or published by the selection pass. */
 const fresh = (x: { created: number; published?: number }) => x.created + (x.published ?? 0);
@@ -80,41 +82,66 @@ function Buttons({ p, reload, onSettings }: { p: Parser; reload: () => void; onS
   );
 }
 
-function ParserTile({ p, reload }: { p: Parser; reload: () => void }) {
-  const [settings, setSettings] = useState(false);
+type Tone = 'dk' | 'bg' | 'out' | 'mu' | 'tn';
+/** One word on how a site is doing, with the reason on hover. */
+export function health(p: Parser, now = Date.now()): [Tone, string, string] {
   const r = p.last_run;
+  if (p.status === 'paused') return ['mu', 'Пауза', 'По расписанию не запускается'];
+  if (!r) return ['tn', 'Ждёт запуска', 'Первый запуск ещё не прошёл'];
+  if (r.status === 'running') return ['tn', 'Идёт сбор', `Идёт ${took(r)}`];
+  if (r.status === 'failed') return ['out', 'Не работает', r.error_sample ?? 'Последний запуск упал'];
+  if (p.last_run_at && now - new Date(p.last_run_at).getTime() > (p.interval_minutes * 3 + 15) * 60_000) return ['bg', 'Давно не запускался', 'Проверьте, работает ли сервер парсеров'];
+  if (r.status === 'partial' || p.day.failed_runs > 0) return ['bg', 'С ошибками', r.error_sample ?? `Ошибок за сутки: ${p.day.failed}`];
+  if (!isComplexes(p) && p.week.runs >= 3 && p.week.found === 0) return ['bg', 'Ничего не находит', 'За 7 дней не найдено ни одного объявления: возможно, сайт поменял разметку'];
+  return ['dk', 'Работает', `Последний запуск ${ago(r.started_at)}`];
+}
+
+const Logo = ({ site }: { site: string }) => (
+  <span style={{ width: 38, height: 38, borderRadius: 11, background: 'var(--ink)', color: 'var(--on-ink)', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 12, flex: 'none' }}>{SITE_LOGO[site] ?? site.slice(0, 2).toUpperCase()}</span>
+);
+
+function RowActions({ p, reload }: { p: Parser; reload: () => void }) {
+  const { me } = useApp();
+  const a = useParserActions(reload);
+  if (!hasRole(me, ['ANALYST'])) return null;
+  const running = p.last_run?.status === 'running';
   return (
-    <div className="card click col" style={{ gap: 14, cursor: 'pointer' }} onClick={() => navigate('/parsers/' + p.id)}>
-      <div className="row" style={{ gap: 12 }}>
-        <span className="lg" style={{ width: 44, height: 44, borderRadius: 12, background: 'var(--ink)', color: 'var(--on-ink)', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 13, flex: 'none' }}>{SITE_LOGO[p.site] ?? p.site.slice(0, 2).toUpperCase()}</span>
-        <div className="grow" style={{ minWidth: 0 }}>
-          <div className="row" style={{ gap: 8 }}><b style={{ fontSize: 17 }}>{p.title}</b><Pill kind={p.status === 'active' ? 'dk' : 'bg'} dot>{p.status === 'active' ? 'Активен' : 'Пауза'}</Pill>{r?.status === 'running' && <RunPill s="running" />}</div>
-          <div className="xs f3 ellipsis">{p.config.label ?? p.base_url}</div>
-        </div>
-        <a className="ic sm" href={p.base_url} target="_blank" rel="noreferrer noopener" onClick={e => e.stopPropagation()} title="Открыть сайт"><Icon n="link" s={15} /></a>
-      </div>
-      <div className="g4" style={{ gap: 10 }}>
-        <Mini label={isComplexes(p) ? 'ЖК добавлено за сутки' : 'Новых за сутки'} value={num(fresh(p.day))} />
-        <Mini label="Обновлено" value={num(p.day.updated + p.day.reposts)} />
-        {p.day.queued ? <Mini label="Дублей / отклонено" value={`${num(p.day.duplicates)} / ${num(p.day.rejected)}`} /> : <Mini label="Пропущено" value={num(p.day.skipped)} />}
-        <Mini label="Ошибок" value={num(p.day.failed)} warn={p.day.failed > 0 || p.day.failed_runs > 0} />
-      </div>
-      {r?.status === 'running' && <RunProgress r={r} />}
-      <div className="kv2">
-        <span>Последний запуск</span><b>{r ? <><RunPill s={r.status} /> <span className="sm f3">{ago(r.started_at)} · {r.trigger === 'manual' ? 'вручную' : 'по расписанию'}</span></> : 'ещё не было'}</b>
-        <span>Следующий</span><b className="sm">{p.status === 'paused' ? 'на паузе' : p.next_run_at && new Date(p.next_run_at) > new Date() ? dt(p.next_run_at) : 'в ближайшую минуту'}</b>
-        <span>Расписание</span><b className="sm">{every(p.interval_minutes)} · до {p.max_pages} стр. · пауза {p.delay_ms / 1000} с</b>
-        <span>{isComplexes(p) ? 'Всего ЖК' : 'Всего карточек'}</span><b className="sm">{num(p.created_total)} {isComplexes(p) ? 'добавлено' : 'создано'} за всё время</b>
-      </div>
-      {r?.error_sample && r.status !== 'ok' && <div className="alert sm"><Icon n="alert" s={16} /><span className="ellipsis">{r.error_sample}</span></div>}
-      <Buttons p={p} reload={reload} onSettings={() => setSettings(true)} />
-      {settings && <Settings p={p} onClose={() => setSettings(false)} onDone={() => { setSettings(false); reload(); }} />}
+    <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }} onClick={e => e.stopPropagation()}>
+      {running
+        ? <button className="ic sm" disabled={a.busy || !!p.stop_requested_at} onClick={() => a.stop(p)} title="Остановить" aria-label={`Остановить ${p.title}`}><Icon n="x" s={15} /></button>
+        : <button className="ic sm" disabled={a.busy || !!p.run_requested_at} onClick={() => a.start(p)} title={p.run_requested_at ? 'В очереди' : 'Запустить сейчас'} aria-label={`Запустить ${p.title}`}><Icon n="play" s={15} /></button>}
+      <button className="ic sm" disabled={a.busy} onClick={() => a.toggle(p)} title={p.status === 'active' ? 'Пауза' : 'Включить'} aria-label={`${p.status === 'active' ? 'Пауза' : 'Включить'} ${p.title}`}><Icon n={p.status === 'active' ? 'pause' : 'refresh'} s={15} /></button>
     </div>
   );
 }
 
-function Mini({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
-  return <div style={{ background: warn ? 'var(--warn)' : 'var(--b1)', borderRadius: 12, padding: '10px 12px' }}><div className="xs f3">{label}</div><b style={{ fontSize: 19 }}>{value}</b></div>;
+/** All sites on one screen: state, last and next run, what the last day gave. */
+function HealthTable({ items, reload }: { items: Parser[]; reload: () => void }) {
+  const COLS = '2.2fr 1.1fr 1.3fr .8fr 1fr .7fr 1.1fr 84px';
+  return (
+    <div className="card p0 tbl">
+      <div className="th" style={{ gridTemplateColumns: COLS }}><span>Сайт</span><span>Состояние</span><span>Последний запуск</span><span title="новые карточки за сутки">Новые</span><span title="дубли / отклонено отбором за сутки">Дубли / откл.</span><span>Ошибки</span><span>Следующий</span><span /></div>
+      {items.map(p => {
+        const [tone, label, hint] = health(p);
+        const r = p.last_run;
+        return (
+          <div key={p.id} className="tr click" style={{ gridTemplateColumns: COLS }} onClick={() => navigate('/parsers/' + p.id)}>
+            <div className="row" style={{ gap: 10, minWidth: 0 }}>
+              <Logo site={p.site} />
+              <div style={{ minWidth: 0 }}><b className="sm">{p.title}</b><div className="xs f3 ellipsis">{p.config.label ?? p.base_url}</div></div>
+            </div>
+            <span title={hint}><Pill kind={tone} dot={tone === 'tn' || tone === 'dk'}>{label}</Pill></span>
+            <span className="sm">{r ? <>{ago(r.started_at)}<div className="xs f3">{r.status === 'running' ? `стр. ${r.pages}, найдено ${r.found}` : `найдено ${num(r.found)} · ${took(r)}`}</div></> : '—'}</span>
+            <b>{num(fresh(p.day))}{p.day.queued ? <span className="xs f3"> / {num(p.day.queued)}</span> : null}</b>
+            <span className="sm">{isComplexes(p) ? '—' : `${num(p.day.duplicates)} / ${num(p.day.rejected)}`}</span>
+            <span className="sm" style={p.day.failed ? { color: 'var(--bad)', fontWeight: 700 } : undefined}>{num(p.day.failed)}</span>
+            <span className="xs f3">{p.status === 'paused' ? 'на паузе' : p.run_requested_at ? 'в очереди' : p.next_run_at && new Date(p.next_run_at) > new Date() ? dt(p.next_run_at) : 'сейчас'}<div>{every(p.interval_minutes)}</div></span>
+            <RowActions p={p} reload={reload} />
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function RunProgress({ r }: { r: Run }) {
@@ -170,14 +197,16 @@ function RunsTable({ runs, withSite }: { runs: Run[]; withSite?: boolean }) {
 
 // ---- pages -----------------------------------------------------------------------------------------
 
-const Tabs = ({ tab }: { tab: 'sites' | 'selection' }) => (
+type Tab = 'sites' | 'selection' | 'dups';
+const Tabs = ({ tab }: { tab: Tab }) => (
   <Seg value={tab} onChange={v => setQuery({ tab: v === 'sites' ? undefined : v, parser_id: undefined, status: undefined, cstatus: undefined, source: undefined })}
-    options={[['sites', 'Сайты'], ['selection', 'Отбор']]} />
+    options={[['sites', 'Сайты'], ['selection', 'Отбор'], ['dups', 'Дубли']]} />
 );
 
 export function Parsers() {
   const { query } = useLocation();
-  return query.get('tab') === 'selection' ? <Selection /> : <Sites />;
+  const tab = query.get('tab');
+  return tab === 'selection' ? <Selection /> : tab === 'dups' ? <Dups /> : <Sites />;
 }
 
 function Sites() {
@@ -199,6 +228,7 @@ function Sites() {
       <Loaded load={load}>
         {({ items, daily }) => {
           const sum = (k: keyof Counts) => items.reduce((a, p) => a + p.day[k], 0);
+          const problems = items.filter(p => health(p)[0] === 'out' || health(p)[0] === 'bg').length;
           const chart = Object.values(daily.reduce<Record<string, Record<string, number | string>>>((acc, d) => {
             const row = acc[d.day] ?? (acc[d.day] = { day: short(d.day) });
             row[d.site] = d.created;
@@ -207,12 +237,12 @@ function Sites() {
           return (
             <>
               <div className="g4">
-                <Kpi dark icon="globe" label="Парсеров работает" value={`${items.filter(p => p.status === 'active').length} из ${items.length}`} note={live ? 'сейчас идёт сбор' : 'сейчас простаивают'} />
+                <Kpi dark icon="globe" label="Сайтов работает" value={`${items.filter(p => health(p)[0] === 'dk' || health(p)[0] === 'tn').length} из ${items.length}`} note={problems ? `требуют внимания: ${problems}` : live ? 'сейчас идёт сбор' : 'проблем нет'} />
                 <Kpi icon="home" label="Новых карточек за сутки" value={num(sum('created') + sum('published'))} note={`найдено: ${num(sum('found'))} · дублей не сохранено: ${num(sum('duplicates'))}`} />
                 <Kpi icon="refresh" label="Обновлено за сутки" value={num(sum('updated') + sum('reposts'))} note="цена и «ещё на сайте»" />
                 <Kpi icon="alert" label="Ошибок за сутки" value={num(sum('failed'))} note={`упавших запусков: ${sum('failed_runs')}`} />
               </div>
-              <div className="g2">{items.map(p => <ParserTile key={p.id} p={p} reload={reload} />)}</div>
+              <HealthTable items={items} reload={reload} />
               <div className="card">
                 <CardHead title="Новые карточки по дням" sub="за 14 дней, по сайтам" />
                 <Bars data={chart} x="day" stacked series={items.map((p, i) => ({ key: p.site, name: p.title, color: SITE_COLOR[i % SITE_COLOR.length] }))} />
@@ -257,7 +287,7 @@ export function ParserCard({ id }: { id: string }) {
       {p => (
         <>
           <PageHead title={p.title} sub={p.config.label ?? p.base_url}>
-            <Pill kind={p.status === 'active' ? 'dk' : 'bg'} dot>{p.status === 'active' ? 'Активен' : 'Пауза'}</Pill>
+            <span title={health(p)[2]}><Pill kind={health(p)[0]} dot>{health(p)[1]}</Pill></span>
             <Buttons p={p} reload={reload} onSettings={() => setSettings(true)} />
           </PageHead>
           {p.last_run?.status === 'running' && <RunProgress r={p.last_run} />}
@@ -347,7 +377,9 @@ export function ParserRun({ id }: { id: string }) {
                     <span className="sm">{x.rooms === null ? '—' : roomsTitle(x.rooms)}</span>
                     <span className="sm">{usd(x.price_usd)}</span>
                     <span><Pill kind={OUTCOME[x.outcome]?.[0] ?? 'mu'}>{OUTCOME[x.outcome]?.[1] ?? x.outcome}</Pill></span>
-                    <span className="xs ellipsis" title={x.reason ?? undefined}>{x.listing_id ? <Link to={'/listings/' + x.listing_id} className="link">карточка #{x.listing_id}</Link> : <span className="f3">{x.reason ?? '—'}</span>}</span>
+                    <span className="xs ellipsis" title={x.reason ?? undefined}>{x.listing_id ? <Link to={'/listings/' + x.listing_id} className="link">карточка #{x.listing_id}</Link>
+                      : x.outcome === 'queued' ? <Link to={`/parsers?tab=selection&source=${r.site ?? ''}`} className="link">итог — во вкладке «Отбор»</Link>
+                      : <span className="f3">{x.reason ?? '—'}</span>}</span>
                     <span className="xs">{x.url ? <a className="link" href={x.url} target="_blank" rel="noreferrer noopener">открыть <Icon n="link" s={12} /></a> : '—'}</span>
                   </div>
                 ))}
@@ -365,10 +397,10 @@ export function ParserRun({ id }: { id: string }) {
 
 type SelSettings = { enabled: boolean; min_score: number; max_over_pct: number; max_under_pct: number; min_photos: number };
 type Cand = {
-  id: number; source: string; message_id: number; url: string | null; status: 'pending' | 'published' | 'duplicate' | 'rejected'; score: number | null;
+  id: number; source: string; message_id: number; url: string | null; status: 'pending' | 'published' | 'duplicate' | 'rejected' | 'suspect'; score: number | null;
   delta_pct: number | null; market_usd: number | null; reason: string | null; price_usd: number | null; rooms: number | null; district_name: string | null;
-  area: number | null; floor: number | null; photos: number; views: number | null; owner_kind: string | null; dup_count: number; dup_sources: string[];
-  listing_id: number | null; posted_at: string | null; decided_at: string | null; created_at: string; photo: string | null; snippet: string | null;
+  area: number | null; floor: number | null; floors: number | null; photos: number; views: number | null; owner_kind: string | null; dup_count: number; dup_sources: string[];
+  dup_of: number | null; dup_score: number | null; dup_reasons: string[]; listing_id: number | null; posted_at: string | null; decided_at: string | null; created_at: string; photo: string | null; snippet: string | null;
 };
 type SelData = {
   settings: SelSettings; counts: { source: string; status: string; n: number }[];
@@ -376,15 +408,14 @@ type SelData = {
   best: Cand[]; reasons: { reason: string; n: number }[];
 };
 
-const SITE_NAME: Record<string, string> = { olx: 'OLX.uz', joymee: 'Joymee.uz', johny: 'Johny.uz' };
 const CAND: Record<Cand['status'], ['dk' | 'bg' | 'out' | 'mu' | 'tn', string]> = {
-  published: ['dk', 'В каталоге'], pending: ['tn', 'Ждёт отбора'], rejected: ['out', 'Отклонено'], duplicate: ['mu', 'Дубль'],
+  published: ['dk', 'В каталоге'], pending: ['tn', 'Ждёт отбора'], rejected: ['out', 'Отклонено'], duplicate: ['mu', 'Дубль'], suspect: ['bg', 'Похоже на дубль'],
 };
 
 function Selection() {
   const { query } = useLocation();
   const { me } = useApp();
-  const mod = hasRole(me, ['MODERATOR']);
+  const mod = hasRole(me, ['ANALYST', 'MODERATOR']);
   const f = { status: query.get('cstatus') ?? '', source: query.get('source') ?? '' };
   const [cursor, setCursor] = useState<string | null>(null);
   const load = useLoad(() => api<SelData>('/v1/admin/selection'), []);
@@ -393,8 +424,8 @@ function Selection() {
   const { toast } = useApp();
   const reload = () => { load.reload(); list.reload(); };
   const pass = (recheck: boolean) => run(async () => {
-    const r = await post<{ published: number; duplicates: number; rejected: number }>('/v1/admin/selection/run', { recheck });
-    toast(`Отбор: опубликовано ${r.published}, дублей ${r.duplicates}, отклонено ${r.rejected}`);
+    const r = await post<{ published: number; duplicates: number; rejected: number; suspects?: number }>('/v1/admin/selection/run', { recheck });
+    toast(`Отбор: опубликовано ${r.published}, дублей ${r.duplicates}, на проверку ${r.suspects ?? 0}, отклонено ${r.rejected}`);
     reload();
   });
   const publish = (c: Cand) => run(() => post(`/v1/admin/selection/candidates/${c.id}/publish`), 'Опубликовано в каталог').then(ok => ok && reload());
@@ -415,7 +446,7 @@ function Selection() {
             <>
               <div className="g4">
                 <Kpi dark icon="check" label="В каталог за 30 дней" value={num(by('published'))} note="лучшие объявления" />
-                <Kpi icon="copy" label="Дубли (не сохранены)" value={num(by('duplicate'))} note="та же квартира на другом сайте" />
+                <Kpi icon="copy" label="Дубли (не сохранены)" value={num(by('duplicate'))} note={by('suspect') ? <Link to="/parsers?tab=dups" className="link">ещё {num(by('suspect'))} ждут проверки</Link> : 'та же квартира на другом сайте'} />
                 <Kpi icon="ban" label="Отклонено" value={num(by('rejected'))} note="дорого, подозрительно дёшево, без фото, низкий балл" />
                 <Kpi icon="clock" label="Ждут отбора" value={num(by('pending'))} note={d.settings.enabled ? 'отбор после каждого запуска' : 'отбор выключен'} />
               </div>
@@ -424,7 +455,7 @@ function Selection() {
                   <CardHead title="Цены по сайтам" sub="медиана аренды за 30 дней, $ в месяц · в скобках — сколько объявлений" />
                   {rooms.length === 0 ? <Empty icon="chart" title="Пока нет данных" text="Появятся после первых запусков." /> : (
                     <div className="tbl">
-                      <div className="th" style={{ gridTemplateColumns: `1fr repeat(${sources.length}, 1fr)` }}><span>Комнат</span>{sources.map(s => <span key={s}>{SITE_NAME[s] ?? s}</span>)}</div>
+                      <div className="th" style={{ gridTemplateColumns: `1fr repeat(${sources.length}, 1fr)` }}><span>Комнат</span>{sources.map(s => <span key={s}>{siteName(s)}</span>)}</div>
                       {rooms.map(r => {
                         const vals = sources.map(s => cell(s, r)?.median ?? null).filter((v): v is number => v !== null);
                         const min = vals.length > 1 ? Math.min(...vals) : null;
@@ -438,7 +469,7 @@ function Selection() {
                           </div>
                         );
                       })}
-                      <div className="xs f3" style={{ padding: '10px 2px 0' }}>Подчёркнута самая низкая цена. Просмотры отдаёт только Johny.uz.</div>
+                      <div className="xs f3" style={{ padding: '10px 2px 0' }}>Подчёркнута самая низкая цена. Просмотры отдают Johny, Uybor и Realt24.</div>
                     </div>
                   )}
                 </div>
@@ -458,7 +489,7 @@ function Selection() {
                         {c.photo ? <img src={img(c.photo)} alt="" style={{ width: '100%', aspectRatio: '4/3', objectFit: 'cover', borderRadius: 12, background: 'var(--b1)' }} /> : <span style={{ aspectRatio: '4/3', borderRadius: 12, background: 'var(--b1)' }} />}
                         <div className="row between"><b>{usd(c.price_usd)}</b><Pill kind="dk">{c.score}</Pill></div>
                         <span className="xs f3 ellipsis">{c.rooms !== null ? roomsTitle(c.rooms) : '—'}{c.area ? `, ${c.area} м²` : ''} · {c.district_name ?? 'район?'}</span>
-                        <span className="xs f3">{SITE_NAME[c.source] ?? c.source}{c.delta_pct !== null ? ` · ${c.delta_pct > 0 ? '+' : ''}${c.delta_pct}% к рынку` : ''}{c.dup_count ? ` · ещё на ${c.dup_sources.map(s => SITE_NAME[s] ?? s).join(', ')}` : ''}</span>
+                        <span className="xs f3">{siteName(c.source)}{c.delta_pct !== null ? ` · ${c.delta_pct > 0 ? '+' : ''}${c.delta_pct}% к рынку` : ''}{c.dup_count ? ` · ещё на ${c.dup_sources.map(s => siteName(s)).join(', ')}` : ''}</span>
                       </div></Link>
                     ))}
                   </div>
@@ -472,9 +503,9 @@ function Selection() {
         <b style={{ fontSize: 17 }}>Все объявления отбора</b>
         <div className="row wrap" style={{ gap: 8 }}>
           <Seg value={f.status} onChange={v => { setCursor(null); setQuery({ cstatus: v || undefined }); }}
-            options={[['', 'Все'], ['published', 'В каталоге'], ['rejected', 'Отклонено'], ['duplicate', 'Дубли'], ['pending', 'Ждут']]} />
+            options={[['', 'Все'], ['published', 'В каталоге'], ['rejected', 'Отклонено'], ['duplicate', 'Дубли'], ['suspect', 'Похожие'], ['pending', 'Ждут']]} />
           <select className="inp s" style={{ width: 150 }} value={f.source} onChange={e => { setCursor(null); setQuery({ source: e.target.value || undefined }); }} aria-label="Сайт">
-            <option value="">Все сайты</option>{Object.entries(SITE_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            <option value="">Все сайты</option>{LISTING_SITES.map(k => <option key={k} value={k}>{siteName(k)}</option>)}
           </select>
         </div>
       </div>
@@ -489,7 +520,7 @@ function Selection() {
                   <b className="sm">{c.rooms !== null ? roomsTitle(c.rooms) : '—'}{c.area ? `, ${c.area} м²` : ''}{c.floor !== null ? `, ${c.floor} эт.` : ''}</b>
                   <div className="xs f3 ellipsis">{c.district_name ?? 'район не определён'} · фото {c.photos}{c.views !== null ? ` · ${c.views} просм.` : ''}{c.owner_kind === 'owner' ? ' · собственник' : c.owner_kind === 'realtor' ? ' · риелтор' : ''}</div>
                 </div>
-                <span className="sm">{c.url ? <a className="link" href={c.url} target="_blank" rel="noreferrer noopener">{SITE_NAME[c.source] ?? c.source} <Icon n="link" s={12} /></a> : SITE_NAME[c.source] ?? c.source}</span>
+                <span className="sm">{c.url ? <a className="link" href={c.url} target="_blank" rel="noreferrer noopener">{siteName(c.source)} <Icon n="link" s={12} /></a> : siteName(c.source)}</span>
                 <b className="sm">{usd(c.price_usd)}</b>
                 <span className="sm">{c.delta_pct === null ? '—' : `${c.delta_pct > 0 ? '+' : ''}${c.delta_pct}%`}{c.market_usd ? <span className="xs f3"> · {usd(c.market_usd)}</span> : null}</span>
                 <span>{c.score === null ? '—' : <Pill kind={c.score >= 70 ? 'dk' : c.score >= 45 ? 'bg' : 'mu'}>{c.score}</Pill>}</span>
@@ -497,6 +528,7 @@ function Selection() {
                 <span className="xs ellipsis" title={c.reason ?? undefined}>
                   {c.status === 'published' && c.listing_id ? <Link to={'/listings/' + c.listing_id} className="link">карточка #{c.listing_id}{c.dup_count ? ` · дублей ${c.dup_count}` : ''}</Link>
                     : c.status === 'duplicate' && c.listing_id ? <Link to={'/listings/' + c.listing_id} className="link">{c.reason}</Link>
+                    : c.status === 'suspect' ? <Link to="/parsers?tab=dups" className="link">проверить в «Дубли»</Link>
                     : <span className="f3">{c.reason ?? '—'}</span>}
                 </span>
                 <span>{mod && c.status === 'rejected' && <button className="btn s" disabled={busy} onClick={() => void publish(c)} title="Всё равно опубликовать">В каталог</button>}</span>
@@ -526,11 +558,129 @@ function SelectionSettings({ s, onSaved, onRecheck, busy }: { s: SelSettings; on
         <label className="fl">Дороже рынка не более, %<input className="inp" inputMode="numeric" value={f.max_over_pct} onChange={n('max_over_pct')} /></label>
         <label className="fl">Дешевле рынка не более, %<input className="inp" inputMode="numeric" value={f.max_under_pct} onChange={n('max_under_pct')} /></label>
       </div>
-      <div className="xs f3">Когда отбор выключен, объявления с сайтов идут в базу сразу, как раньше. Дубли между сайтами отсекаются только при включённом отборе.</div>
+      <div className="xs f3">Когда отбор выключен, объявления с сайтов идут в базу сразу, как раньше. Дубли между сайтами ищутся только при включённом отборе (вкладка «Дубли»).</div>
       <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
         <button className="btn" disabled={busy} onClick={onRecheck} title="Пересмотреть отклонённые по текущим правилам">Пересмотреть отклонённые</button>
         <button className="btn bp" disabled={saving || !changed} onClick={() => void run(() => patch('/v1/admin/selection/settings', f), 'Правила сохранены').then(ok => ok && onSaved())}>Сохранить</button>
       </div>
     </div>
+  );
+}
+
+// ---- дубли -----------------------------------------------------------------------------------------
+
+type Side = {
+  kind: 'candidate' | 'listing'; id?: number; source?: string; sources?: string[] | null; url?: string | null; listing_id?: number | null; status?: string;
+  price_usd?: number | null; rooms?: number | null; area?: number | null; floor?: number | null; floors?: number | null; district_name?: string | null;
+  photo?: string | null; snippet?: string | null; posted_at?: string | null;
+};
+type Suspect = Cand & { match: Side };
+type Thresholds = { duplicate: number; suspect: number; max_area_diff: number; max_km: number };
+
+/** One flat of a compared pair; values that differ from the other side are marked. */
+function FlatSide({ x, other, title }: { x: Side; other: Side; title: string }) {
+  const rows: [string, string, unknown, unknown][] = [
+    ['Цена', usd(x.price_usd), x.price_usd, other.price_usd],
+    ['Комнат', x.rooms === null || x.rooms === undefined ? '—' : roomsTitle(x.rooms), x.rooms, other.rooms],
+    ['Площадь', x.area ? `${x.area} м²` : '—', x.area, other.area],
+    ['Этаж', x.floor !== null && x.floor !== undefined ? `${x.floor}${x.floors ? ' из ' + x.floors : ''}` : '—', `${x.floor}/${x.floors}`, `${other.floor}/${other.floors}`],
+    ['Район', x.district_name ?? '—', x.district_name, other.district_name],
+  ];
+  const where = x.kind === 'listing' ? (x.sources ?? []).map(siteName).join(', ') || 'каталог' : siteName(x.source ?? '');
+  return (
+    <div className="col" style={{ gap: 8, minWidth: 0 }}>
+      <div className="row between"><span className="xs f3 sb6">{title}</span><span className="xs f3">{x.posted_at ? ago(x.posted_at) : ''}</span></div>
+      {x.photo ? <img src={x.photo} alt="" style={{ width: '100%', height: 200, objectFit: 'cover', borderRadius: 12, background: 'var(--b1)' }} /> : <span style={{ height: 200, borderRadius: 12, background: 'var(--b1)', display: 'grid', placeItems: 'center' }} className="xs f3">нет фото</span>}
+      <div className="kv2">
+        {rows.map(([k, v, a, b]) => {
+          const diff = a !== null && a !== undefined && b !== null && b !== undefined && String(a) !== String(b);
+          return [<span key={k + 'k'}>{k}</span>, <b key={k + 'v'} style={diff ? { color: 'var(--bad)' } : undefined} title={diff ? 'отличается' : undefined}>{v}</b>];
+        })}
+      </div>
+      {x.snippet && <div className="xs f3" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{x.snippet}</div>}
+      <div className="row wrap xs" style={{ gap: 10 }}>
+        <span className="f3">{where}</span>
+        {x.url && <a className="link" href={x.url} target="_blank" rel="noreferrer noopener">оригинал <Icon n="link" s={12} /></a>}
+        {x.kind === 'listing' && x.listing_id && <Link to={'/listings/' + x.listing_id} className="link">карточка #{x.listing_id}</Link>}
+      </div>
+    </div>
+  );
+}
+
+function SuspectCard({ c, onDone }: { c: Suspect; onDone: () => void }) {
+  const { me } = useApp();
+  const { busy, run } = useAction();
+  const mod = hasRole(me, ['ANALYST', 'MODERATOR']);
+  const resolve = (same: boolean) => run(() => post(`/v1/admin/selection/candidates/${c.id}/resolve`, { same }), same ? 'Отмечено как дубль' : 'Разные квартиры: объявление пошло в отбор').then(ok => ok && onDone());
+  const self: Side = { kind: 'candidate', ...c };
+  return (
+    <div className="card col" style={{ gap: 14 }}>
+      <div className="row between wrap" style={{ gap: 8 }}>
+        <div className="row wrap" style={{ gap: 6 }}>
+          <Pill kind="bg">Сходство {c.dup_score ?? '—'}%</Pill>
+          {c.dup_reasons.map(r => <span key={r} className="chip" style={r.includes('отличается') ? { color: 'var(--bad)' } : undefined}>{r}</span>)}
+        </div>
+        {mod && (
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn" disabled={busy} onClick={() => void resolve(false)}><Icon n="x" s={15} />Разные квартиры</button>
+            <button className="btn bp" disabled={busy} onClick={() => void resolve(true)}><Icon n="copy" s={15} />Это дубль</button>
+          </div>
+        )}
+      </div>
+      <div className="g2" style={{ gap: 18 }}>
+        <FlatSide x={self} other={c.match} title="Новое объявление" />
+        {c.match.price_usd === undefined
+          ? <div className="col" style={{ justifyContent: 'center' }}><Empty icon="inbox" title="Второго объявления уже нет" text="Его сняли с сайта или удалили из базы: решайте по первому." /></div>
+          : <FlatSide x={c.match} other={self} title={c.match.kind === 'listing' ? 'Уже в каталоге' : 'Уже отобрано'} />}
+      </div>
+    </div>
+  );
+}
+
+function Dups() {
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [dcursor, setDcursor] = useState<string | null>(null);
+  const sus = useLoad(() => api<Page<Suspect> & { thresholds: Thresholds }>('/v1/admin/selection/suspects' + qs({ cursor })), [cursor]);
+  const dups = useLoad(() => api<Page<Cand>>('/v1/admin/selection/candidates' + qs({ status: 'duplicate', cursor: dcursor })), [dcursor]);
+  const reload = () => { sus.reload(); dups.reload(); };
+  const COLS = '1fr 1.6fr .8fr .7fr 2fr 1fr';
+  return (
+    <>
+      <PageHead title="Парсеры" sub="Дубли: одна и та же квартира на нескольких сайтах. Уверенные дубли отсекаются сами, похожие ждут решения сотрудника">
+        <Tabs tab="dups" />
+        <button className="btn" onClick={reload}><Icon n="refresh" s={15} />Обновить</button>
+      </PageHead>
+      {sus.data && <div className="note sm"><Icon n="info" s={16} /><span>Как сравниваем: разные комнаты, район, этаж, этажность, площадь больше чем на {sus.data.thresholds.max_area_diff} м² или точки дальше {sus.data.thresholds.max_km} км — точно разные квартиры. Остальное складывается в балл: тот же телефон, тот же текст на другом сайте, та же точка на карте, площадь, этаж, цена. От {sus.data.thresholds.duplicate}% — дубль, от {sus.data.thresholds.suspect}% — на проверку сюда.</span></div>}
+      <Loaded load={sus}>
+        {data => (
+          <>
+            <div className="row between"><b style={{ fontSize: 17 }}>Похожие — нужна проверка{data.total !== undefined ? ` · ${num(data.total)}` : ''}</b></div>
+            {data.items.length === 0
+              ? <div className="card"><Empty icon="check" title="Проверять нечего" text="Похожие объявления появятся здесь после запусков парсеров." /></div>
+              : <div className="col" style={{ gap: 14 }}>{data.items.map(c => <SuspectCard key={c.id} c={c} onDone={reload} />)}</div>}
+            {data.items.length > 0 && <div className="card p0"><Pager data={data} onCursor={setCursor} /></div>}
+          </>
+        )}
+      </Loaded>
+      <b style={{ fontSize: 17 }}>Отсечённые дубли</b>
+      <Loaded load={dups}>
+        {data => data.items.length === 0 ? <div className="card"><Empty icon="inbox" title="Дублей пока нет" /></div> : (
+          <div className="card p0 tbl">
+            <div className="th" style={{ gridTemplateColumns: COLS }}><span>Сайт</span><span>Квартира</span><span>Цена</span><span>Сходство</span><span>Почему</span><span>Оставлено</span></div>
+            {data.items.map(c => (
+              <div key={c.id} className="tr" style={{ gridTemplateColumns: COLS }}>
+                <span className="sm">{siteName(c.source)}</span>
+                <span className="sm">{c.rooms !== null ? roomsTitle(c.rooms) : '—'}{c.area ? `, ${c.area} м²` : ''}{c.floor !== null ? `, ${c.floor}${c.floors ? '/' + c.floors : ''} эт.` : ''} · {c.district_name ?? 'район?'}</span>
+                <b className="sm">{usd(c.price_usd)}</b>
+                <span>{c.dup_score === null ? '—' : <Pill kind="mu">{c.dup_score}%</Pill>}</span>
+                <span className="xs f3 ellipsis" title={c.dup_reasons.join(', ')}>{c.dup_reasons.join(', ') || '—'}</span>
+                <span className="xs">{c.listing_id ? <Link to={'/listings/' + c.listing_id} className="link">карточка #{c.listing_id}</Link> : <span className="f3">{c.reason}</span>}</span>
+              </div>
+            ))}
+            <Pager data={data} onCursor={setDcursor} />
+          </div>
+        )}
+      </Loaded>
+    </>
   );
 }

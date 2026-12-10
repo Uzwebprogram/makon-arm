@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api, download, patch, post } from '../api';
 import { Bars } from '../ui/charts';
-import { CardHead, Dialog, Empty, Icon, Kpi, Loaded, num, PageHead, Pill, Toggle, useAction, useApp, useLoad, usd } from '../ui/kit';
+import { CardHead, Dialog, Empty, Icon, Kpi, Loaded, num, PageHead, Pill, Toggle, useAction, useApp, useLoad, usd, toNum } from '../ui/kit';
 
 type Complex = {
   id: number; name: string; developer: string; district_id: number | null; district: string | null; address: string | null; stage: Stage; completion: string | null;
@@ -91,7 +91,7 @@ function ComplexForm({ c, districts, onClose, onDone }: { c: Complex | null; dis
     aliases: (c?.aliases ?? []).join(', '), website: c?.website ?? '', photo: c?.photo ?? '', note: c?.note ?? '', partner: c?.partner ?? false, active: c?.active ?? true,
   });
   const { busy, run } = useAction();
-  const n = (s: string) => (s.trim() ? Number(s.replace(/\s/g, '')) : null);
+  const n = toNum;
   const body = {
     name: f.name.trim(), developer: f.developer.trim(), district_id: f.district_id ? Number(f.district_id) : null, address: f.address.trim() || null, stage: f.stage,
     completion: f.completion.trim() || null, floors: n(f.floors), flats_total: n(f.flats_total), price_m2_usd: n(f.price_m2_usd),

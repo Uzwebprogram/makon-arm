@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, patch, post, qs, type Page } from '../api';
 import { canWrite } from '../lib/perm';
 import { navigate, setQuery, useLocation } from '../router';
-import { CardHead, Dialog, Empty, FieldErr, Icon, Kpi, Loaded, PageHead, Pager, Pill, Seg, Switch, ago, dt, num, useAction, useApp, useLoad, usd } from '../ui/kit';
+import { CardHead, Dialog, Empty, FieldErr, Icon, Kpi, Loaded, PageHead, Pager, Pill, Seg, Switch, ago, dt, num, useAction, useApp, useLoad, usd, toNum } from '../ui/kit';
 
 type Run = { id: number; source_id: number | null; handle?: string; started_at: string; finished_at: string | null; posts_in: number; skipped: number; listings_created: number; reposts: number; errors: number; status: string; error_sample: string | null; skip_reasons?: Record<string, number> | null };
 type Source = {
@@ -97,7 +97,7 @@ function AddSource({ onClose, onDone }: { onClose: () => void; onDone: () => voi
       <div className="note"><Icon n="info" s={16} />Канал должен быть публичным. Сборщик начнёт с новых постов.</div>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn" onClick={onClose}>Отмена</button>
-        <button className="btn bp" disabled={busy || !valid} onClick={() => run(() => post('/v1/admin/sources', { handle: f.handle.trim(), title: f.title.trim() || undefined, lang: f.lang, poll_minutes: Number(f.poll_minutes) || 15, note: f.note.trim() || undefined }), 'Канал добавлен').then(ok => ok && onDone())}>Добавить</button>
+        <button className="btn bp" disabled={busy || !valid} onClick={() => run(() => post('/v1/admin/sources', { handle: f.handle.trim(), title: f.title.trim() || undefined, lang: f.lang, poll_minutes: f.poll_minutes.trim() ? toNum(f.poll_minutes) : 15, note: f.note.trim() || undefined }), 'Канал добавлен').then(ok => ok && onDone())}>Добавить</button>
       </div>
     </Dialog>
   );
