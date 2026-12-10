@@ -12,7 +12,7 @@ type Req = {
 };
 const STATUS: Record<string, ['dk' | 'bg' | 'mu', string]> = { active: ['dk', 'Активна'], paused: ['bg', 'Пауза'], closed: ['mu', 'Закрыта'] };
 const HOUSEHOLD: Record<string, string> = { family: 'Семья', single: 'Один', couple: 'Пара', students: 'Студенты' };
-const FROM: Record<string, string> = { owner: 'Хозяин', realtor_paid: 'Риелтор (платный)', realtor_free: 'Риелтор' };
+const FROM: Record<string, string> = { owner: 'Хозяин', realtor_paid: 'Риелтор (платный)', realtor_free: 'Риелтор', makon: 'Подбор Makon' };
 const OFFER: Record<string, string> = { new: 'Новое', seen: 'Просмотрено', open: 'Контакт открыт', declined: 'Отклонено' };
 
 function useDistrictName() {
