@@ -138,7 +138,10 @@ export function RequestCard({ id }: { id: string }) {
 
 type RadarStats = {
   active_requests: number; subscribers: number; matches_24h: number; offers_24h: number; contacts_opened_7d: number; found_here: number; sent_24h: number; pending: number; failing: number;
-  offers_by_status: Record<string, number>; demand_by_district: { district_id: number; requests: number }[]; quota: Record<string, number>;
+  offers_by_status: Record<string, number>;
+  offers_by_source?: Record<'makon' | 'people', { total: number; total_24h: number; by_status: Record<string, number> }>;
+  auto?: { perDay: number; minScore: number; next_run_at: string };
+  demand_by_district: { district_id: number; requests: number }[]; quota: Record<string, number>;
 };
 
 export function Radar() {
@@ -153,13 +156,14 @@ export function Radar() {
         {s => {
           const maxDemand = Math.max(1, ...s.demand_by_district.map(d => d.requests));
           const offersTotal = Object.values(s.offers_by_status).reduce((a, b) => a + b, 0);
+          const src = s.offers_by_source;
           return (
             <>
               <div className="g4">
                 <Kpi dark icon="target" label="Активные заявки" value={num(s.active_requests)} note={`подписчиков: ${num(s.subscribers)}`} />
                 <Kpi icon="radar" label="Совпадений за сутки" value={num(s.matches_24h)} />
-                <Kpi icon="send" label="Предложений за сутки" value={num(s.offers_24h)} note={`контактов открыто за 7 дней: ${num(s.contacts_opened_7d)}`} />
-                <Kpi icon="star" label="Нашли у нас" value={num(s.found_here)} note="закрыли заявку с этой причиной" />
+                <Kpi icon="send" label="Подбор Makon за сутки" value={num(src?.makon.total_24h ?? 0)} note={s.auto ? `робот · следующий подбор в ${new Date(s.auto.next_run_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'робот'} />
+                <Kpi icon="user" label="От риелторов и хозяев за сутки" value={num(src?.people.total_24h ?? 0)} note={`контактов открыто за 7 дней: ${num(s.contacts_opened_7d)}`} />
               </div>
               <div className="g2">
                 <div className="card">
@@ -183,8 +187,9 @@ export function Radar() {
                     {s.failing > 0 && <div className="alert" style={{ marginTop: 12 }}><Icon n="alert" />Часть уведомлений не уходит. Проверьте токен бота и логи telegram-bot.</div>}
                   </div>
                   <div className="card">
-                    <CardHead title="Предложения по статусам" sub={`всего ${num(offersTotal)}`} />
-                    <div className="kv2">{Object.entries(OFFER).map(([k, v]) => <Fragment key={k}><span>{v}</span><b>{num(s.offers_by_status[k] ?? 0)}</b></Fragment>)}</div>
+                    <CardHead title="Предложения по статусам" sub={`всего ${num(offersTotal)} · нашли у нас: ${num(s.found_here)}`} />
+                    <div className="kv3"><span /><span className="xs f3">Робот</span><span className="xs f3">Люди</span>{Object.entries(OFFER).map(([k, v]) => <Fragment key={k}><span>{v}</span><b>{num(src?.makon.by_status[k] ?? 0)}</b><b>{num(src?.people.by_status[k] ?? 0)}</b></Fragment>)}</div>
+                    {s.auto && <div className="xs f3" style={{ marginTop: 10 }}>Робот предлагает только собранные объявления (парсеры, каналы) с оценкой от {s.auto.minScore}/100, не больше {s.auto.perDay} в день на заявку.</div>}
                   </div>
                   <div className="card beige">
                     <CardHead title="Квоты на заявку в день" sub="меняются в «Настройках»" />
@@ -192,10 +197,58 @@ export function Radar() {
                   </div>
                 </div>
               </div>
+              <RecentOffers />
             </>
           );
         }}
       </Loaded>
     </>
+  );
+}
+
+type AdminOffer = {
+  id: string; request_id: string; from_kind: string; from_name: string | null; client_name: string | null; listing_id: number | null;
+  listing: { price_usd: number; rooms: number; area: number | null; district?: { name: string | null } | null; photo?: string | null } | null;
+  message: string | null; status: string; score: number | null; created_at: string;
+  request: { district_ids: number[]; rooms: number[]; price_min: number | null; price_max: number | null; raw_text: string | null };
+};
+const OFFER_PILL: Record<string, 'dk' | 'bg' | 'mu' | 'out'> = { new: 'bg', seen: 'mu', open: 'dk', declined: 'out' };
+
+/** Последние предложения: what the robot sent apart from what realtors, agents and owners sent by hand. */
+function RecentOffers() {
+  const [source, setSource] = useState<'makon' | 'people'>('makon');
+  const [cursor, setCursor] = useState<string | null>(null);
+  const load = useLoad(() => api<Page<AdminOffer>>('/v1/admin/radar/offers' + qs({ source, cursor })), [source, cursor]);
+  const names = useDistrictName();
+  const COLS = '.8fr 1.2fr 1.5fr 1.3fr .6fr .9fr';
+  return (
+    <div className="card p0" style={{ marginTop: 14 }}>
+      <div className="row" style={{ padding: '14px 16px' }}>
+        <CardHead title="Последние предложения" sub={source === 'makon' ? 'Робот сам отправил клиентам по их Радару' : 'Отправили риелторы, агенты и хозяева'} />
+        <span className="grow" />
+        <Seg value={source} onChange={v => { setSource(v); setCursor(null); }} options={[['makon', 'Робот (Подбор Makon)'], ['people', 'Риелторы и хозяева']]} />
+      </div>
+      <Loaded load={load}>
+        {data => data.items.length === 0 ? <Empty icon="send" title="Пока нет предложений" text={source === 'makon' ? 'Робот подбирает раз в час (днём), для «Утром и вечером» — в 09:00 и 19:00.' : 'Риелторы и хозяева ещё ничего не отправили.'} /> : (
+          <div className="tbl">
+            <div className="th" style={{ gridTemplateColumns: COLS }}><span>Когда</span><span>Клиент</span><span>Заявка</span><span>Объявление</span><span>{source === 'makon' ? 'Оценка' : 'От кого'}</span><span>Статус</span></div>
+            {data.items.map(o => (
+              <div key={o.id} className="tr click" style={{ gridTemplateColumns: COLS }} onClick={() => navigate('/requests/' + o.request_id)}>
+                <span className="sm muted">{dt(o.created_at)}</span>
+                <span className="sm ellipsis">{o.client_name ?? '—'}</span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="sm ellipsis">{names(o.request.district_ids)} · {roomsText(o.request.rooms)} · {priceText(o.request.price_min, o.request.price_max)}</div>
+                  {o.message && <div className="xs f3 ellipsis" title={o.message}>{o.message}</div>}
+                </div>
+                <span className="sm" onClick={e => e.stopPropagation()}>{o.listing ? <Link to={'/listings/' + o.listing_id}>#{o.listing_id} · {usd(o.listing.price_usd)} · {o.listing.rooms === 0 ? 'студия' : o.listing.rooms + '-комн.'}{o.listing.district?.name ? ', ' + o.listing.district.name : ''}</Link> : '—'}</span>
+                <span className="sm">{source === 'makon' ? (o.score ?? '—') : (o.from_name ?? FROM[o.from_kind] ?? '—')}</span>
+                <span><Pill kind={OFFER_PILL[o.status] ?? 'mu'} dot>{OFFER[o.status] ?? o.status}</Pill></span>
+              </div>
+            ))}
+            <Pager data={data} onCursor={setCursor} />
+          </div>
+        )}
+      </Loaded>
+    </div>
   );
 }
