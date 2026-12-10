@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { api, patch, post, qs, type Page } from '../api';
-import { hasRole } from '../auth';
-import { navigate } from '../router';
-import { CardHead, Dialog, Empty, Icon, Kpi, Loaded, PageHead, Pager, Pill, Switch, ago, dt, num, useAction, useApp, useLoad, usd } from '../ui/kit';
+import { canWrite } from '../lib/perm';
+import { navigate, setQuery, useLocation } from '../router';
+import { CardHead, Dialog, Empty, FieldErr, Icon, Kpi, Loaded, PageHead, Pager, Pill, Seg, Switch, ago, dt, num, useAction, useApp, useLoad, usd } from '../ui/kit';
 
 type Run = { id: number; source_id: number | null; handle?: string; started_at: string; finished_at: string | null; posts_in: number; skipped: number; listings_created: number; reposts: number; errors: number; status: string; error_sample: string | null; skip_reasons?: Record<string, number> | null };
 type Source = {
@@ -18,17 +18,36 @@ const SKIP: Record<string, string> = {
 const LANG: Record<string, string> = { uz: 'Узбекский', ru: 'Русский', mixed: 'Смешанный' };
 
 export function Sources() {
-  const load = useLoad(() => api<{ items: Source[] }>('/v1/admin/sources'), []);
+  const { query } = useLocation();
+  const removed = query.get('status') === 'removed';
+  const load = useLoad(() => api<{ items: Source[] }>('/v1/admin/sources' + qs({ status: removed ? 'removed' : undefined })), [removed]);
   const [adding, setAdding] = useState(false);
-  const COLS = '1.6fr .8fr .8fr .8fr .8fr 1fr .7fr';
+  const { busy, run } = useAction();
+  const COLS = '1.6fr .8fr .8fr .8fr .8fr 1fr .9fr';
+  const restore = (s: Source) => run(() => patch('/v1/admin/sources/' + s.id, { status: 'active' }), `Канал ${s.handle} восстановлен`).then(ok => ok && load.reload());
   return (
     <>
       <PageHead title="Источники" sub="Telegram-каналы, из которых собираются объявления">
+        <Seg value={removed ? 'removed' : 'live'} onChange={v => setQuery({ status: v === 'removed' ? 'removed' : undefined })} options={[['live', 'Работают'], ['removed', 'Удалённые']]} />
         <button className="btn bp" onClick={() => setAdding(true)}><Icon n="plus" s={15} />Добавить канал</button>
       </PageHead>
       <Loaded load={load}>
         {({ items }) => {
           const active = items.filter(s => s.status === 'active');
+          if (removed) return items.length === 0 ? <div className="card"><Empty icon="trash" title="Удалённых каналов нет" /></div> : (
+            <div className="card p0 tbl">
+              <div className="th" style={{ gridTemplateColumns: '1.6fr .8fr 1fr 1fr .9fr' }}><span>Канал</span><span>Язык</span><span>Последний опрос</span><span>Постов 7д</span><span></span></div>
+              {items.map(s => (
+                <div key={s.id} className="tr" style={{ gridTemplateColumns: '1.6fr .8fr 1fr 1fr .9fr' }}>
+                  <div style={{ minWidth: 0 }}><b className="mono">{s.handle}</b><div className="xs f3 ellipsis">{s.title || '—'}</div></div>
+                  <span className="sm">{LANG[s.lang] ?? s.lang}</span>
+                  <span className="sm f3">{s.last_polled_at ? ago(s.last_polled_at) : '—'}</span>
+                  <span>{num(s.posts_7d)}</span>
+                  <span><button className="btn s" disabled={busy} onClick={() => void restore(s)}><Icon n="undo" s={14} />Восстановить</button></span>
+                </div>
+              ))}
+            </div>
+          );
           return (
             <>
               <div className="g4">
@@ -62,12 +81,13 @@ export function Sources() {
 
 function AddSource({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const [f, setF] = useState({ handle: '', title: '', lang: 'mixed', poll_minutes: '15', note: '' });
-  const { busy, run } = useAction();
+  const { busy, run, fieldError } = useAction();
   const valid = /^@?[A-Za-z0-9_]{5,64}$/.test(f.handle.trim());
   return (
     <Dialog title="Новый канал" onClose={onClose}>
       <label className="fl">Username канала<input className={'inp' + (f.handle && !valid ? ' bad' : '')} placeholder="@arenda_tashkent" value={f.handle} onChange={e => setF({ ...f, handle: e.target.value })} /></label>
       {f.handle && !valid && <span className="err"><Icon n="alert" s={14} />Только латиница, цифры и _, от 5 символов</span>}
+      {valid && <FieldErr text={fieldError('handle')} />}
       <label className="fl">Название<input className="inp" value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>
       <div className="g2">
         <label className="fl">Язык постов<select className="inp" value={f.lang} onChange={e => setF({ ...f, lang: e.target.value })}>{Object.entries(LANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -86,6 +106,7 @@ function AddSource({ onClose, onDone }: { onClose: () => void; onDone: () => voi
 export function SourceCard({ id }: { id: string }) {
   const load = useLoad(() => api<Source>('/v1/admin/sources/' + id), [id]);
   const { busy, run } = useAction();
+  const [editing, setEditing] = useState(false);
   const setStatus = (status: string, done: string) => run(() => patch('/v1/admin/sources/' + id, { status }), done).then(ok => ok && load.reload());
   return (
     <Loaded load={load}>
@@ -95,8 +116,11 @@ export function SourceCard({ id }: { id: string }) {
             <Pill kind={SRC_STATUS[s.status]?.[0] ?? 'mu'} dot>{SRC_STATUS[s.status]?.[1] ?? s.status}</Pill>
             {s.status === 'active' && <button className="btn" disabled={busy} onClick={() => setStatus('paused', 'Канал на паузе')}><Icon n="pause" s={15} />Пауза</button>}
             {s.status !== 'active' && <button className="btn bp" disabled={busy} onClick={() => setStatus('active', 'Канал снова собирается')}><Icon n="play" s={15} />Включить</button>}
+            <button className="btn" onClick={() => setEditing(true)}><Icon n="edit" s={15} />Изменить</button>
             {s.status !== 'removed' && <button className="btn" disabled={busy} onClick={() => setStatus('removed', 'Канал удалён')}><Icon n="trash" s={15} />Удалить</button>}
           </PageHead>
+          {s.status === 'removed' && <div className="note"><Icon n="info" s={16} />Канал удалён и не собирается. «Включить» вернёт его в работу.</div>}
+          {editing && <EditSource s={s} onClose={() => setEditing(false)} onDone={() => { setEditing(false); load.reload(); }} />}
           <div className="g4">
             <Kpi dark icon="inbox" label="Постов за 7 дней" value={num(s.posts_7d)} />
             <Kpi icon="home" label="Новых карточек" value={num(s.listings_7d)} note="за 7 дней" />
@@ -117,6 +141,28 @@ export function SourceCard({ id }: { id: string }) {
         </>
       )}
     </Loaded>
+  );
+}
+
+function EditSource({ s, onClose, onDone }: { s: Source; onClose: () => void; onDone: () => void }) {
+  const [f, setF] = useState({ title: s.title ?? '', lang: s.lang, poll_minutes: String(s.poll_minutes), note: s.note ?? '' });
+  const { busy, run, fieldError } = useAction();
+  const minutes = Number(f.poll_minutes);
+  const minutesErr = !/^\d+$/.test(f.poll_minutes.trim()) || minutes < 1 || minutes > 1440 ? 'Целое число минут от 1 до 1440' : fieldError('poll_minutes');
+  const save = () => run(() => patch('/v1/admin/sources/' + s.id, { title: f.title.trim(), lang: f.lang, poll_minutes: minutes, note: f.note.trim() }), 'Канал сохранён').then(ok => ok && onDone());
+  return (
+    <Dialog title={s.handle} onClose={onClose}>
+      <label className="fl">Название<input className="inp" maxLength={120} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /><FieldErr text={fieldError('title')} /></label>
+      <div className="g2">
+        <label className="fl">Язык постов<select className="inp" value={f.lang} onChange={e => setF({ ...f, lang: e.target.value })}>{Object.entries(LANG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label className="fl">Опрос, мин<input className={'inp' + (minutesErr ? ' bad' : '')} inputMode="numeric" value={f.poll_minutes} onChange={e => setF({ ...f, poll_minutes: e.target.value })} /><FieldErr text={minutesErr} /></label>
+      </div>
+      <label className="fl">Заметка<textarea className="inp" rows={2} maxLength={500} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} /></label>
+      <div className="row dlg-acts">
+        <button className="btn" onClick={onClose}>Отмена</button>
+        <button className="btn bp" disabled={busy || Boolean(minutesErr && !fieldError('poll_minutes'))} onClick={() => void save()}>Сохранить</button>
+      </div>
+    </Dialog>
   );
 }
 
@@ -185,11 +231,11 @@ export function Districts() {
   const load = useLoad(() => api<{ items: DistrictRow[] }>('/v1/admin/districts'), []);
   const [edit, setEdit] = useState<DistrictRow | 'new' | null>(null);
   const { run } = useAction();
-  const canEdit = hasRole(me, ['ANALYST']);
+  const canEdit = canWrite(me.roles, 'districts');
   const COLS = '1.3fr 1fr 2fr .7fr .7fr .5fr';
   return (
     <>
-      <PageHead title="Справочники" sub="Районы Ташкента и написания, по которым разбор узнаёт район в тексте поста">
+      <PageHead title="Справочники" sub={'Районы Ташкента и написания, по которым разбор узнаёт район в тексте поста' + (canEdit ? '' : '. Только просмотр: справочник меняет аналитик')}>
         {canEdit && <button className="btn bp" onClick={() => setEdit('new')}><Icon n="plus" s={15} />Район</button>}
       </PageHead>
       <Loaded load={load}>
@@ -205,7 +251,7 @@ export function Districts() {
                 <span>{num(d.active_listings)}</span>
                 <span>{usd(d.median_2k)}</span>
                 <span onClick={e => e.stopPropagation()}>
-                  <Switch on={d.active} label="Активен" onChange={v => canEdit && run(() => patch('/v1/admin/districts/' + d.id, { active: v }), v ? 'Район включён' : 'Район выключен').then(ok => ok && load.reload())} />
+                  <Switch on={d.active} label="Активен" disabled={!canEdit} title={canEdit ? undefined : 'Включать и выключать районы может аналитик'} onChange={v => canEdit && run(() => patch('/v1/admin/districts/' + d.id, { active: v }), v ? 'Район включён' : 'Район выключен').then(ok => ok && load.reload())} />
                 </span>
               </div>
             ))}

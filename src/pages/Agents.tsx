@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, patch, post } from '../api';
+import { api, img, patch, post } from '../api';
 import { hasRole } from '../auth';
 import { Dialog, Empty, Icon, Kpi, Loaded, num, PageHead, Pill, Switch, Toggle, initials, useAction, useApp, useLoad } from '../ui/kit';
 
@@ -55,7 +55,7 @@ export function Agents() {
                   {d.items.map(a => (
                     <div key={a.id} className="tr" style={{ gridTemplateColumns: COLS, opacity: a.active ? 1 : 0.55 }}>
                       <div className="row" style={{ minWidth: 0 }}>
-                        {a.photo ? <img className="av" src={a.photo} alt="" style={{ objectFit: 'cover' }} /> : <span className="av">{initials(a.name)}</span>}
+                        {a.photo ? <img className="av" src={img(a.photo)} alt="" style={{ objectFit: 'cover' }} /> : <span className="av">{initials(a.name)}</span>}
                         <div style={{ minWidth: 0 }}><b className="sb6 ellipsis">{a.name}</b>{a.note && <div className="xs f3 ellipsis">{a.note}</div>}</div>
                       </div>
                       <a className="sm" href={'tel:' + a.phone}>{phoneView(a.phone)}</a>

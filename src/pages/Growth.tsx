@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api, patch, post } from '../api';
+import { isHttps, sharesError } from '../lib/hours';
+import { setQuery, useLocation } from '../router';
 import { Bars, Lines } from '../ui/charts';
-import { CardHead, Dialog, dt, Empty, fullName, Icon, Kpi, Loaded, num, PageHead, Pill, Seg, Toggle, useAction, useApp, useLoad, usd } from '../ui/kit';
+import { CardHead, Dialog, dt, Empty, FieldErr, fullName, Icon, Kpi, Loaded, num, PageHead, Pill, Seg, Toggle, useAction, useApp, useLoad, usd } from '../ui/kit';
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 + '%' : '—');
 const SOURCE_NAME = (s: string) => (s === 'organic' ? 'Без метки' : s === 'referral' ? 'Рефералы' : s === 'other' ? 'Прочие' : s);
@@ -381,7 +383,9 @@ type Banner = { id: number; title_ru: string; title_uz: string | null; title_en:
 type District = { id: number; name_ru: string };
 
 export function Collections() {
-  const [tab, setTab] = useState<'collections' | 'banners'>('collections');
+  const { query } = useLocation();
+  const tab: 'collections' | 'banners' = query.get('tab') === 'banners' ? 'banners' : 'collections';
+  const setTab = (v: 'collections' | 'banners') => setQuery({ tab: v === 'collections' ? undefined : v });
   const [editC, setEditC] = useState<Collection | 'new' | null>(null);
   const [editB, setEditB] = useState<Banner | 'new' | null>(null);
   const load = useLoad(async () => {
@@ -475,7 +479,7 @@ function CollectionForm({ c, districts, onClose, onDone }: { c: Collection | nul
     price_min: q0.get('price_min') ?? '', price_max: q0.get('price_max') ?? '', owners: Boolean(q0.get('owners_only')), week: q0.get('pick') === 'week', sort_by: q0.get('sort') ?? 'new',
   });
   const [count, setCount] = useState<number | null>(null);
-  const { busy, run } = useAction();
+  const { busy, run, fieldError } = useAction();
   const query = new URLSearchParams();
   if (f.districts.length) query.set('district_in', f.districts.join(','));
   if (f.rooms.length) query.set('rooms_in', f.rooms.join(','));
@@ -491,12 +495,14 @@ function CollectionForm({ c, districts, onClose, onDone }: { c: Collection | nul
   }, [qs]);
   const body = { title_ru: f.title_ru.trim(), title_uz: f.title_uz.trim(), title_en: f.title_en.trim(), subtitle_ru: f.subtitle_ru.trim(), subtitle_uz: f.subtitle_uz.trim(), subtitle_en: f.subtitle_en.trim(),
     cover: f.cover.trim(), sort: Number(f.sort) || 0, query: qs };
+  const coverErr = f.cover.trim() && !isHttps(f.cover) ? 'Нужна ссылка, начинающаяся с https://' : fieldError('cover');
+  const slugErr = fieldError('slug');
   const save = () => run(() => (c ? patch('/v1/admin/collections/' + c.id, { ...body, active: f.active })
     : post('/v1/admin/collections', Object.fromEntries(Object.entries({ ...body, slug: f.slug.trim() }).filter(([, v]) => v !== '')))), 'Сохранено').then(ok => ok && onDone());
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
     <Dialog title={c ? c.title_ru : 'Новая подборка'} onClose={onClose} side>
-      {!c && <label className="fl">Адрес (латиница)<input className="inp mono" value={f.slug} onChange={e => setF({ ...f, slug: e.target.value.toLowerCase() })} placeholder="owners-cheap" /></label>}
+      {!c && <label className="fl">Адрес (латиница)<input className={'inp mono' + (slugErr ? ' bad' : '')} value={f.slug} onChange={e => setF({ ...f, slug: e.target.value.toLowerCase() })} placeholder="owners-cheap" /><FieldErr text={slugErr} /></label>}
       <label className="fl">Название, RU<input className="inp" value={f.title_ru} onChange={set('title_ru')} placeholder="От хозяев до $500" /></label>
       <div className="g2">
         <label className="fl">UZ<input className="inp" value={f.title_uz} onChange={set('title_uz')} /></label>
@@ -522,7 +528,7 @@ function CollectionForm({ c, districts, onClose, onDone }: { c: Collection | nul
       <label className="fl">Сортировка<select className="inp" value={f.sort_by} onChange={set('sort_by')}><option value="new">Сначала новые</option><option value="price_asc">Сначала дешёвые</option><option value="market">Ниже рынка</option></select></label>
       <div className="note"><Icon n="home" s={16} /><span>Сейчас подходит квартир: <b>{count === null ? '…' : num(count)}</b>. Пустая подборка в приложении не показывается.</span></div>
       <div className="g2">
-        <label className="fl">Обложка (https-ссылка)<input className="inp" value={f.cover} onChange={set('cover')} /></label>
+        <label className="fl">Обложка (https-ссылка)<input className={'inp' + (coverErr ? ' bad' : '')} value={f.cover} onChange={set('cover')} /><FieldErr text={coverErr} /></label>
         <label className="fl">Порядок<input className="inp" inputMode="numeric" value={f.sort} onChange={set('sort')} /></label>
       </div>
       {c && <Toggle on={f.active} onChange={v => setF({ ...f, active: v })} label="Показывать в приложении" />}
@@ -540,8 +546,11 @@ function BannerForm({ b, collections, experiments, onClose, onDone }: { b: Banne
     image: b?.image ?? '', action: b?.action ?? 'collection', target: b?.target ?? '', placement: b?.placement ?? 'feed', langs: b?.langs ?? ['uz', 'ru', 'en'],
     starts_at: b?.starts_at?.slice(0, 10) ?? '', ends_at: b?.ends_at?.slice(0, 10) ?? '', experiment: b?.experiment ?? '', variant: b?.variant ?? '', sort: String(b?.sort ?? 0), active: b?.active ?? true,
   });
-  const { busy, run } = useAction();
+  const { busy, run, fieldError } = useAction();
   const exp = experiments.find(e => e.key === f.experiment);
+  // checked here first; the API answer (details.field) lands under the same fields
+  const imageErr = f.image.trim() && !isHttps(f.image) ? 'Нужна ссылка, начинающаяся с https://' : fieldError('image');
+  const targetErr = f.action === 'url' && f.target.trim() && !isHttps(f.target) ? 'Ссылка должна начинаться с https:// (http:// небезопасна)' : fieldError('target');
   const body = { ...f, title_ru: f.title_ru.trim(), target: f.action === 'none' ? '' : f.target.trim(), sort: Number(f.sort) || 0, variant: f.experiment ? f.variant : '' };
   const save = () => run(() => (b ? patch('/v1/admin/banners/' + b.id, body)
     : post('/v1/admin/banners', Object.fromEntries(Object.entries(body).filter(([k, v]) => v !== '' && k !== 'active')))), 'Сохранено').then(ok => ok && onDone());
@@ -558,14 +567,15 @@ function BannerForm({ b, collections, experiments, onClose, onDone }: { b: Banne
         <label className="fl">UZ<input className="inp" maxLength={200} value={f.text_uz} onChange={set('text_uz')} /></label>
         <label className="fl">EN<input className="inp" maxLength={200} value={f.text_en} onChange={set('text_en')} /></label>
       </div>
-      <label className="fl">Картинка (https-ссылка, необязательно)<input className="inp" value={f.image} onChange={set('image')} /></label>
+      <label className="fl">Картинка (https-ссылка, необязательно)<input className={'inp' + (imageErr ? ' bad' : '')} value={f.image} onChange={set('image')} aria-invalid={Boolean(imageErr)} /><FieldErr text={imageErr} /></label>
       <div className="g2">
         <label className="fl">Где показывать<select className="inp" value={f.placement} onChange={set('placement')}>{Object.entries(PLACEMENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="fl">При нажатии<select className="inp" value={f.action} onChange={e => setF({ ...f, action: e.target.value, target: '' })}>{Object.entries(ACTION).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       </div>
       {f.action === 'collection' && <label className="fl">Подборка<select className="inp" value={f.target} onChange={set('target')}><option value="">—</option>{collections.map(c => <option key={c.slug} value={c.slug}>{c.title_ru}</option>)}</select></label>}
       {f.action === 'path' && <label className="fl">Экран<select className="inp" value={f.target} onChange={set('target')}><option value="">—</option>{PATHS.filter(p => p[0]).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>}
-      {f.action === 'url' && <label className="fl">Ссылка<input className="inp" value={f.target} onChange={set('target')} placeholder="https://" /></label>}
+      {f.action === 'url' && <label className="fl">Ссылка<input className={'inp' + (targetErr ? ' bad' : '')} value={f.target} onChange={set('target')} placeholder="https://" inputMode="url" aria-invalid={Boolean(targetErr)} /><FieldErr text={targetErr} /></label>}
+      {f.action !== 'url' && f.action !== 'none' && <FieldErr text={fieldError('target')} />}
       <div className="fl">Языки<div className="row" style={{ gap: 6 }}>{LANGS.map(([k, v]) => <button key={k} className={'chip' + (f.langs.includes(k) ? ' on' : '')} onClick={() => setF({ ...f, langs: toggle(f.langs, k) })}>{v}</button>)}</div></div>
       <div className="g2">
         <label className="fl">Показывать с<input className="inp" type="date" value={f.starts_at} onChange={set('starts_at')} /></label>
@@ -579,7 +589,7 @@ function BannerForm({ b, collections, experiments, onClose, onDone }: { b: Banne
       {b && <Toggle on={f.active} onChange={v => setF({ ...f, active: v })} label="Активен" />}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn" onClick={onClose}>Отмена</button>
-        <button className="btn bp" disabled={busy || !f.title_ru.trim() || !f.langs.length || (f.action !== 'none' && !f.target) || (Boolean(f.experiment) && !f.variant)} onClick={() => void save()}>Сохранить</button>
+        <button className="btn bp" disabled={busy || !f.title_ru.trim() || !f.langs.length || (f.action !== 'none' && !f.target) || (Boolean(f.experiment) && !f.variant) || Boolean(imageErr && !fieldError('image')) || Boolean(targetErr && !fieldError('target'))} onClick={() => void save()}>Сохранить</button>
       </div>
     </Dialog>
   );
@@ -650,12 +660,13 @@ export function AbTests() {
 function ExperimentForm({ e, onClose, onDone }: { e: Experiment | null; onClose: () => void; onDone: () => void }) {
   const [f, setF] = useState({ key: e?.key ?? '', name: e?.name ?? '', hypothesis: e?.hypothesis ?? '', metric: e?.metric ?? 'Нажатие на баннер',
     variants: e?.variants.map(v => ({ key: v.key, name: v.name, weight: String(v.weight) })) ?? [{ key: 'a', name: 'Контроль', weight: '50' }, { key: 'b', name: 'Вариант B', weight: '50' }] });
-  const { busy, run } = useAction();
+  const { busy, run, fieldError } = useAction();
   const variants = f.variants.map(v => ({ key: v.key.trim(), name: v.name.trim(), weight: Number(v.weight) || 0 }));
+  const shares = sharesError(variants.map(v => v.weight));
   const body = { name: f.name.trim(), hypothesis: f.hypothesis.trim() || undefined, metric: f.metric.trim() || undefined, variants };
   const save = () => run(() => (e ? patch('/v1/admin/experiments/' + e.key, body) : post('/v1/admin/experiments', { ...body, key: f.key.trim() })), 'Сохранено').then(ok => ok && onDone());
   const setV = (i: number, k: 'key' | 'name' | 'weight', val: string) => setF({ ...f, variants: f.variants.map((v, j) => (j === i ? { ...v, [k]: val } : v)) });
-  const valid = f.name.trim() && (e || /^[a-z0-9_]{2,40}$/.test(f.key)) && variants.length >= 2 && variants.every(v => /^[a-z0-9_]+$/.test(v.key) && v.name && v.weight >= 1);
+  const valid = f.name.trim() && (e || /^[a-z0-9_]{2,40}$/.test(f.key)) && variants.length >= 2 && variants.every(v => /^[a-z0-9_]+$/.test(v.key) && v.name && v.weight >= 1) && !shares;
   return (
     <Dialog title={e ? e.name : 'Новый A/B-тест'} onClose={onClose}>
       {!e && <label className="fl">Ключ (латиница)<input className="inp mono" value={f.key} onChange={ev => setF({ ...f, key: ev.target.value.toLowerCase() })} placeholder="feed_banner_dec" /></label>}
@@ -667,11 +678,13 @@ function ExperimentForm({ e, onClose, onDone }: { e: Experiment | null; onClose:
           <div key={i} className="row" style={{ gap: 6 }}>
             <input className="inp mono" style={{ width: 70 }} value={v.key} onChange={ev => setV(i, 'key', ev.target.value.toLowerCase())} />
             <input className="inp" value={v.name} onChange={ev => setV(i, 'name', ev.target.value)} />
-            <input className="inp" style={{ width: 70 }} inputMode="numeric" value={v.weight} onChange={ev => setV(i, 'weight', ev.target.value)} />
+            <input className={'inp' + (shares ? ' bad' : '')} style={{ width: 70 }} inputMode="numeric" aria-label="Доля, %" value={v.weight} onChange={ev => setV(i, 'weight', ev.target.value.replace(/\D/g, ''))} />
             {f.variants.length > 2 && <button className="btn s" onClick={() => setF({ ...f, variants: f.variants.filter((_, j) => j !== i) })}><Icon n="x" s={14} /></button>}
           </div>
         ))}
-        {f.variants.length < 5 && <button className="btn s" style={{ alignSelf: 'flex-start' }} onClick={() => setF({ ...f, variants: [...f.variants, { key: String.fromCharCode(97 + f.variants.length), name: 'Вариант ' + String.fromCharCode(65 + f.variants.length), weight: '50' }] })}><Icon n="plus" s={14} />Вариант</button>}
+        <FieldErr text={shares ?? fieldError('variants')} />
+        {f.variants.length < 5 && <button className="btn s" style={{ alignSelf: 'flex-start' }} onClick={() => setF({ ...f, variants: [...f.variants, { key: String.fromCharCode(97 + f.variants.length), name: 'Вариант ' + String.fromCharCode(65 + f.variants.length), weight: '0' }] })}><Icon n="plus" s={14} />Вариант</button>}
+        {f.variants.length > 1 && shares && <button className="btn s" style={{ alignSelf: 'flex-start' }} onClick={() => { const n = f.variants.length, base = Math.floor(100 / n); setF({ ...f, variants: f.variants.map((v, i) => ({ ...v, weight: String(base + (i < 100 - base * n ? 1 : 0)) })) }); }}>Разделить поровну</button>}
       </div>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn" onClick={onClose}>Отмена</button>

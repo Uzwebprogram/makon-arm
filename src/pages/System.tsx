@@ -1,7 +1,9 @@
 import { Fragment, useState } from 'react';
 import { api, patch, post, put, qs, type Page } from '../api';
 import { hasRole, ROLE_TITLE, ROLES, type Role } from '../auth';
-import { CardHead, Dialog, Empty, ErrorBox, Icon, Loaded, PageHead, Pill, Seg, Skeleton, Switch, dt, initials, useAction, useApp, useLoad } from '../ui/kit';
+import { actionLabel, actorLabel } from '../lib/audit';
+import { parseHours } from '../lib/hours';
+import { CardHead, Dialog, Empty, ErrorBox, FieldErr, Icon, Loaded, PageHead, Pill, Seg, Skeleton, Switch, dt, fullName, initials, useAction, useApp, useLoad } from '../ui/kit';
 
 // ---- staff (Keycloak) ------------------------------------------------------------------------------
 type StaffUser = { id: string; email: string; first_name: string; last_name: string; enabled: boolean; roles: Role[]; created_at: string | null; pending_setup: boolean };
@@ -117,38 +119,46 @@ export function Audit() {
   const load = useLoad(async () => {
     const list = svc ? [svc] : SERVICES;
     const pages = await Promise.all(list.map(s => api<Page<AuditRow>>(`/v1/admin/audit/${s}` + qs({ limit: 100 })).then(p => p.items.map(x => ({ ...x, service: s })))));
-    return pages.flat().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 200);
+    const rows = pages.flat().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 200);
+    // Actions taken by clients themselves (cabinet, mini-app) carry the account id and no name: look the names up.
+    const ids = [...new Set(rows.filter(r => !r.actor_name && /^[0-9a-f-]{36}$/.test(r.actor_id)).map(r => r.actor_id))].slice(0, 40);
+    const found = await Promise.all(ids.map(id => api<{ first_name: string; last_name: string | null; username: string | null }>('/v1/admin/clients/' + id).then(a => [id, fullName(a)] as const, () => [id, undefined] as const)));
+    return { rows, clients: Object.fromEntries(found) as Record<string, string | undefined> };
   }, [svc]);
-  const COLS = '1fr 1.2fr 1.3fr 1.3fr .9fr';
+  const COLS = '1fr 1.2fr 1.5fr 1.2fr .9fr';
   return (
     <>
       <PageHead title="Аудит" sub="Каждое действие сотрудника: кто, что и когда. Последние 100 записей каждого сервиса.">
         <Seg value={svc} onChange={setSvc} options={[['', 'Все'], ...SERVICES.map(s => [s, SERVICE_TITLE[s]] as [typeof s, string])]} />
       </PageHead>
       <Loaded load={load}>
-        {rows => rows.length === 0 ? <div className="card"><Empty icon="audit" title="Записей пока нет" /></div> : (
+        {({ rows, clients }) => rows.length === 0 ? <div className="card"><Empty icon="audit" title="Записей пока нет" /></div> : (
           <div className="card p0 tbl">
-            <div className="th" style={{ gridTemplateColumns: COLS }}><span>Когда</span><span>Сотрудник</span><span>Действие</span><span>Объект</span><span>Раздел</span></div>
-            {rows.map(r => (
-              <div key={r.service + r.id} className="tr click" style={{ gridTemplateColumns: COLS }} onClick={() => setOpen(r)}>
-                <span className="sm">{dt(r.created_at)}</span>
-                <b className="sb6 ellipsis">{r.actor_name || r.actor_id.slice(0, 8)}</b>
-                <span className="mono">{r.action}</span>
-                <span className="mono ellipsis">{r.object_type}:{r.object_id}</span>
-                <span className="sm muted">{SERVICE_TITLE[r.service ?? ''] ?? r.service}</span>
-              </div>
-            ))}
+            <div className="th" style={{ gridTemplateColumns: COLS }}><span>Когда</span><span>Кто</span><span>Действие</span><span>Объект</span><span>Раздел</span></div>
+            {rows.map(r => {
+              const who = actorLabel(r, clients);
+              return (
+                <div key={r.service + r.id} className="tr click" style={{ gridTemplateColumns: COLS }} onClick={() => setOpen(r)}>
+                  <span className="sm">{dt(r.created_at)}</span>
+                  <span style={{ minWidth: 0 }}><b className="sb6 ellipsis" style={{ display: 'block' }}>{who.name}</b>{who.client && <span className="xs f3">клиент</span>}</span>
+                  <span style={{ minWidth: 0 }}><span className="sm sb6">{actionLabel(r.action)}</span>{actionLabel(r.action) !== r.action && <div className="xs f3 mono ellipsis">{r.action}</div>}</span>
+                  <span className="mono ellipsis">{r.object_type}:{r.object_id}</span>
+                  <span className="sm muted">{SERVICE_TITLE[r.service ?? ''] ?? r.service}</span>
+                </div>
+              );
+            })}
           </div>
         )}
       </Loaded>
       {open && (
-        <Dialog title={open.action} onClose={() => setOpen(null)}>
+        <Dialog title={actionLabel(open.action)} onClose={() => setOpen(null)}>
           <div className="kv2">
             <span>Когда</span><b>{dt(open.created_at)}</b>
-            <span>Сотрудник</span><b>{open.actor_name ?? '—'}</b>
-            <span>ID сотрудника</span><b className="mono">{open.actor_id}</b>
+            <span>Кто</span><b>{actorLabel(open, load.data?.clients).name}{actorLabel(open, load.data?.clients).client ? ' (клиент)' : ''}</b>
+            <span>ID</span><b className="mono" style={{ wordBreak: 'break-all' }}>{open.actor_id}</b>
+            <span>Код действия</span><b className="mono">{open.action}</b>
             <span>Объект</span><b className="mono">{open.object_type}:{open.object_id}</b>
-            <span>request_id</span><b className="mono">{open.request_id ?? '—'}</b>
+            <span>request_id</span><b className="mono" style={{ wordBreak: 'break-all' }}>{open.request_id ?? '—'}</b>
           </div>
           <div className="post json">{JSON.stringify(open.details, null, 2)}</div>
         </Dialog>
@@ -187,30 +197,39 @@ export function Settings() {
 
 function SettingCard({ s, editable, onSaved }: { s: Setting; editable: boolean; onSaved: () => void }) {
   const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(s.value).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)])));
-  const { busy, run } = useAction();
+  const { busy, run, fieldError } = useAction();
   const parsed: Record<string, number | number[]> = {};
-  let valid = true;
+  const errors: Record<string, string> = {};
   for (const [k, raw] of Object.entries(draft)) {
     if (Array.isArray(s.value[k])) {
-      const list = raw.split(',').map(x => Number(x.trim())).filter(x => !Number.isNaN(x));
-      parsed[k] = list;
+      const r = parseHours(raw);
+      if ('error' in r) errors[k] = r.error;
+      else parsed[k] = r.hours;
     } else {
-      const n = Number(raw);
-      if (raw.trim() === '' || Number.isNaN(n) || n < 0) valid = false;
+      const n = Number(raw.trim().replace(',', '.'));
+      if (raw.trim() === '' || !Number.isFinite(n) || n < 0) errors[k] = 'Нужно неотрицательное число';
       parsed[k] = n;
     }
   }
-  const dirty = JSON.stringify(parsed) !== JSON.stringify(s.value);
+  const valid = !Object.keys(errors).length;
+  const dirty = !valid || JSON.stringify(parsed) !== JSON.stringify(s.value);
   const [title, sub] = SETTING_TITLE[s.key] ?? [s.key, ''];
   return (
     <div className="card col">
       <CardHead title={title} sub={sub} />
-      {Object.keys(s.value).map(k => (
-        <label key={k} className="row between sm" style={{ gap: 16 }}>
-          <span>{FIELD_TITLE[k] ?? k}</span>
-          <input className="inp s" style={{ width: 140, textAlign: 'right' }} disabled={!editable} value={draft[k]} onChange={e => setDraft({ ...draft, [k]: e.target.value })} />
-        </label>
-      ))}
+      {Object.keys(s.value).map(k => {
+        const err = errors[k] ?? fieldError(k, 'value');
+        return (
+          <div key={k} className="col" style={{ gap: 4 }}>
+            <label className="row between sm" style={{ gap: 16 }}>
+              <span>{FIELD_TITLE[k] ?? k}{Array.isArray(s.value[k]) && <span className="xs f3"> (0–23, через запятую)</span>}</span>
+              <input className={'inp s' + (err ? ' bad' : '')} style={{ width: 140, textAlign: 'right' }} disabled={!editable} value={draft[k]} aria-invalid={Boolean(err)}
+                onChange={e => setDraft({ ...draft, [k]: e.target.value })} />
+            </label>
+            {editable && <div style={{ alignSelf: 'flex-end' }}><FieldErr text={err} /></div>}
+          </div>
+        );
+      })}
       <div className="row between">
         <span className="xs f3">{s.updated_by ? `Изменил: ${s.updated_by}, ${dt(s.updated_at)}` : 'Значения по умолчанию'}</span>
         {editable && <button className="btn bp s" disabled={busy || !dirty || !valid} onClick={() => run(() => put('/v1/admin/settings/' + s.key, { value: parsed }), 'Настройки сохранены').then(ok => ok && onSaved())}>Сохранить</button>}

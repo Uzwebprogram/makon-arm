@@ -5,7 +5,7 @@ import { canSee, NAV_BY_ID, orderedNav, pathOf, type NavItem } from './nav';
 import { resolvedMode, toggleMode, useUi } from './theme';
 import { Appearance } from './pages/Appearance';
 import { Link, match, useLocation } from './router';
-import { App as AppContext, Icon, initials, useToast } from './ui/kit';
+import { App as AppContext, ErrorBoundary, Icon, initials, useToast } from './ui/kit';
 import { Dashboard } from './pages/Dashboard';
 import { ListingCard, Listings } from './pages/Listings';
 import { Duplicates, Moderation } from './pages/Moderation';
@@ -92,7 +92,15 @@ export function Root() {
 function Shell({ me }: { me: Staff }) {
   const { path } = useLocation();
   const [toastText, toast] = useToast();
+  const [menuOpen, setMenuOpen] = useState(false);
   const { page, params, section } = resolve(path);
+  useEffect(() => setMenuOpen(false), [path]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const f = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    window.addEventListener('keydown', f);
+    return () => window.removeEventListener('keydown', f);
+  }, [menuOpen]);
   const nav = section ? NAV_BY_ID[section] : undefined;
   const allowed = !section || canSee(me.roles, section);
 
@@ -115,30 +123,33 @@ function Shell({ me }: { me: Staff }) {
 
   return (
     <AppContext.Provider value={{ me, toast }}>
-      <div className={'app m-' + ui.menu}>
-        {ui.menu === 'top'
-          ? <TopNav groups={groups} section={section} me={me} />
-          : <aside className="sb">
-              <div className="sb-logo">
-                <span className="lg">M</span>
-                <div><b>Makon</b><small>Админ-панель</small></div>
+      <div className={'app m-' + ui.menu + (menuOpen ? ' nav-open' : '')}>
+        {ui.menu === 'top' && <TopNav groups={groups} section={section} me={me} />}
+        {/* On phones the side menu is a drawer behind the menu button, whatever the menu position. */}
+        <aside className={'sb' + (ui.menu === 'top' ? ' sb-mobile' : '')} id="side-menu" aria-label="Меню">
+          <div className="sb-logo">
+            <span className="lg">M</span>
+            <div className="grow"><b>Makon</b><small>Админ-панель</small></div>
+            <button className="ic sm sb-x" onClick={() => setMenuOpen(false)} aria-label="Закрыть меню"><Icon n="x" s={16} /></button>
+          </div>
+          <nav className="sb-nav" onClick={e => (e.target as HTMLElement).closest("a") && setMenuOpen(false)}>
+            {groups.map(([group, items]) => (
+              <div key={group} style={{ display: 'contents' }}>
+                <div className="sb-g">{group}</div>
+                {items.map(i => <NavLink key={i.id} i={i} on={section === i.id} />)}
               </div>
-              <nav className="sb-nav">
-                {groups.map(([group, items]) => (
-                  <div key={group} style={{ display: 'contents' }}>
-                    <div className="sb-g">{group}</div>
-                    {items.map(i => <NavLink key={i.id} i={i} on={section === i.id} />)}
-                  </div>
-                ))}
-              </nav>
-              <div className="sb-me">
-                <span className="av b4">{initials(me.name)}</span>
-                <div className="grow"><b>{me.name || me.email}</b><small>{me.roles.map(r => ROLE_TITLE[r]).join(', ')}</small></div>
-                <button className="ic sm" onClick={signOut} title="Выйти" aria-label="Выйти"><Icon n="logout" s={15} /></button>
-              </div>
-            </aside>}
+            ))}
+          </nav>
+          <div className="sb-me">
+            <span className="av b4">{initials(me.name)}</span>
+            <div className="grow"><b>{me.name || me.email}</b><small>{me.roles.map(r => ROLE_TITLE[r]).join(', ')}</small></div>
+            <button className="ic sm" onClick={signOut} title="Выйти" aria-label="Выйти"><Icon n="logout" s={15} /></button>
+          </div>
+        </aside>
+        {menuOpen && <div className="sb-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
         <main className="main">
           <div className="tb">
+            <button className="ic tb-menu" onClick={() => setMenuOpen(true)} aria-label="Открыть меню" aria-controls="side-menu" aria-expanded={menuOpen}><Icon n="menu" s={18} /></button>
             <div className="crumb">
               <Link to="/">Makon</Link>
               {nav && <><Icon n="right" s={12} />{page?.crumb ? <Link to={pathOf(nav.id)}>{nav.title}</Link> : <b>{nav.title}</b>}</>}
@@ -149,7 +160,7 @@ function Shell({ me }: { me: Staff }) {
             </button>
             <Link to="/appearance" className={'ic' + (section === 'appearance' ? ' on' : '')} title="Внешний вид" aria-label="Внешний вид"><Icon n="palette" s={17} /></Link>
           </div>
-          <div className="ct">{body}</div>
+          <div className="ct"><ErrorBoundary resetKey={path}>{body}</ErrorBoundary></div>
         </main>
         {toastText && <div className="toast" role="status"><i><Icon n="check" s={13} w={3} /></i>{toastText}</div>}
       </div>
