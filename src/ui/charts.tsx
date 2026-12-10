@@ -32,15 +32,15 @@ const fmtTip = (v: unknown) => (typeof v === 'number' ? new Intl.NumberFormat(lo
 
 
 /** Grouped bars over a category axis (days, districts…). */
-export function Bars<T extends Record<string, unknown>>({ data, x, series, height = 220, legend = true, stacked = false }: { data: T[]; x: string; series: Series[]; height?: number; legend?: boolean; stacked?: boolean }) {
+export function Bars<T extends Record<string, unknown>>({ data, x, series, height = 220, legend = true, stacked = false, yFmt }: { data: T[]; x: string; series: Series[]; height?: number; legend?: boolean; stacked?: boolean; yFmt?: (v: number) => string }) {
   const { c, pick, tip, axis } = useColors();
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -12 }} barGap={2} barCategoryGap="18%">
         <CartesianGrid vertical={false} stroke={c.grid} />
         <XAxis dataKey={x as string} {...axis} minTickGap={18} />
-        <YAxis {...axis} allowDecimals={false} width={64} tickFormatter={compact} />
-        <Tooltip {...tip} formatter={fmtTip} />
+        <YAxis {...axis} allowDecimals={Boolean(yFmt)} width={64} tickFormatter={yFmt ?? compact} />
+        <Tooltip {...tip} formatter={yFmt ? (v: unknown) => (typeof v === 'number' ? yFmt(v) : String(v)) : fmtTip} />
         {legend && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, color: c.axis }} />}
         {series.map((s, i) => <Bar key={s.key} dataKey={s.key} name={s.name} fill={pick(s.color, i)} radius={stacked && i < series.length - 1 ? 0 : [4, 4, 0, 0]} maxBarSize={18} stackId={stacked ? 's' : undefined} />)}
       </BarChart>
