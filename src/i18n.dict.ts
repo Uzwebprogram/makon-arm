@@ -4,6 +4,18 @@
  * every Russian text in src/ has an entry here.
  */
 export const DICT: Record<string, [string, string]> = {
+  "не подключён: нет AZURE_SPEECH_KEY / AZURE_SPEECH_REGION": ["ulanmagan: AZURE_SPEECH_KEY / AZURE_SPEECH_REGION yo‘q", "not connected: no AZURE_SPEECH_KEY / AZURE_SPEECH_REGION"],
+  "Azure отвечает ошибкой (ключ или регион), повтор через 10 минут": ["Azure xato qaytaryapti (kalit yoki region), 10 daqiqadan keyin qayta urinadi", "Azure returns an error (key or region), retry in 10 minutes"],
+  "Голос робота (Azure)": ["Robot ovozi (Azure)", "Robot voice (Azure)"],
+  "Голоса {0}, регион {1}": ["Ovozlar {0}, region {1}", "Voices {0}, region {1}"],
+  "Символов за месяц": ["Oy davomida belgilar", "Characters this month"],
+  "из {0} бесплатных": ["{0} bepuldan", "of {0} free"],
+  "Бесплатно осталось": ["Bepul qoldi", "Free left"],
+  "{0} использовано": ["{0} ishlatildi", "{0} used"],
+  "Оплачено за месяц": ["Oy uchun to‘lov", "Paid this month"],
+  "$15 за 1 млн символов сверх бесплатных": ["Bepuldan ortig‘i 1 mln belgiga $15", "$15 per 1M characters beyond free"],
+  "Фраз из кэша": ["Keshdan iboralar", "Phrases from cache"],
+  "{0} новых озвучено, {1} фраз в кэше": ["{0} ta yangi ovozlandi, keshda {1} ta ibora", "{0} new voiced, {1} phrases cached"],
   "Карточка объявления": ["E’lon kartochkasi", "Listing card"],
   "Карточка источника": ["Manba kartochkasi", "Source card"],
   "Запуск парсера": ["Parser ishga tushishi", "Parser run"],
