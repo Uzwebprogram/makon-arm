@@ -294,6 +294,8 @@ type AiUsage = {
   settings: { advisor_on: number; parse_on: number; per_user_daily: number; daily_budget_usd: number };
   budget: { daily_usd: number; spent_today_usd: number; month_usd: number };
   status: { key: boolean; available: boolean; disabled_reason: string | null; advisor_model: string; parse_model: string };
+  /** Azure voice of the robot (older backends omit it). */
+  tts?: { configured: boolean; region: string | null; voices: Record<'uz' | 'ru' | 'en', string>; pitch: string; rate: string; month_chars: number; free_chars: number; free_left: number; month_usd: number; month_calls: number; month_cache_hits: number; cached_sentences: number; failing: boolean };
 };
 const FEATURE: Record<string, string> = { advisor: tr('Консультант'), search_parse: tr('Разбор запросов'), extract: tr('Разбор постов') };
 const money = (v: number) => '$' + (v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(2) : v.toFixed(3));
@@ -331,6 +333,7 @@ function AiSpend() {
             <Kpi icon="users" label={tr('Консультант сегодня')} value={num(u.advisor_today.messages)} note={tr('{0} чел., лимит {1} вопросов', { '0': num(u.advisor_today.people), '1': num(u.settings.per_user_daily) })} />
             <Kpi icon="check" label={tr('Ответов из кэша')} value={pct(hits, calls + hits)} note={tr('повторы бесплатны')} />
           </div>
+          {u.tts && <TtsCard t={u.tts} />}
           <div className="card">
             <CardHead title={tr('Расход по дням, $')} sub={tr('по функциям')} />
             <Bars data={[...byDay.values()]} x="day" stacked yFmt={money} series={feats.map((f, i) => ({ key: f, name: FEATURE[f], color: [C.ink, C.tan, '#8A8378'][i] }))} />
@@ -347,6 +350,27 @@ function AiSpend() {
         </>
       );
     }}</Loaded>
+  );
+}
+
+/** Azure voice of Makonchik: characters this month against the free allowance, what is paid, cache. */
+function TtsCard({ t }: { t: NonNullable<AiUsage['tts']> }) {
+  const used = t.free_chars ? Math.min(1, t.month_chars / t.free_chars) : 1;
+  const state = !t.configured ? tr('не подключён: нет AZURE_SPEECH_KEY / AZURE_SPEECH_REGION') : t.failing ? tr('Azure отвечает ошибкой (ключ или регион), повтор через 10 минут') : null;
+  return (
+    <div className="card">
+      <CardHead title={tr('Голос робота (Azure)')} sub={tr('Голоса {0}, регион {1}', { '0': [t.voices.uz, t.voices.ru].join(', '), '1': t.region ?? '—' })} />
+      {state && <div className="alert"><Icon n="alert" s={18} /><span>{state}</span></div>}
+      <div className="g4">
+        <Kpi dark icon="cpu" label={tr('Символов за месяц')} value={num(t.month_chars)} note={tr('из {0} бесплатных', { '0': num(t.free_chars) })} />
+        <Kpi icon="check" label={tr('Бесплатно осталось')} value={num(t.free_left)} note={tr('{0} использовано', { '0': Math.round(used * 100) + '%' })} />
+        <Kpi icon="chart" label={tr('Оплачено за месяц')} value={money(t.month_usd)} note={tr('$15 за 1 млн символов сверх бесплатных')} />
+        <Kpi icon="refresh" label={tr('Фраз из кэша')} value={num(t.month_cache_hits)} note={tr('{0} новых озвучено, {1} фраз в кэше', { '0': num(t.month_calls), '1': num(t.cached_sentences) })} />
+      </div>
+      <div style={{ height: 8, borderRadius: 4, background: 'var(--line, #E7DED0)', overflow: 'hidden', marginTop: 12 }}>
+        <div style={{ width: `${used * 100}%`, height: '100%', background: used > 0.9 ? '#B4532A' : '#2E2823' }} />
+      </div>
+    </div>
   );
 }
 
