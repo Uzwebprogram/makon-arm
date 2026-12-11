@@ -86,6 +86,9 @@ function Buttons({ p, reload, onSettings }: { p: Parser; reload: () => void; onS
   );
 }
 
+/** Failed runs in 24 h that flag a parser whose last run was fine. */
+const FLAKY_RUNS = 3;
+
 type Tone = 'dk' | 'bg' | 'out' | 'mu' | 'tn';
 /** One word on how a site is doing, with the reason on hover. */
 export function health(p: Parser, now = Date.now()): [Tone, string, string] {
@@ -95,7 +98,10 @@ export function health(p: Parser, now = Date.now()): [Tone, string, string] {
   if (r.status === 'running') return ['tn', tr('Идёт сбор'), tr('Идёт {0}', { '0': took(r) })];
   if (r.status === 'failed') return ['out', tr('Не работает'), r.error_sample ?? tr('Последний запуск упал')];
   if (p.last_run_at && now - new Date(p.last_run_at).getTime() > (p.interval_minutes * 3 + 15) * 60_000) return ['bg', tr('Давно не запускался'), tr('Проверьте, работает ли сервер парсеров')];
-  if (r.status === 'partial' || p.day.failed_runs > 0) return ['bg', tr('С ошибками'), r.error_sample ?? tr('Ошибок за сутки: {failed}', { failed: p.day.failed })];
+  if (r.status === 'partial') return ['bg', tr('С ошибками'), r.error_sample ?? tr('Ошибок за сутки: {failed}', { failed: p.day.failed })];
+  // The last run went fine: one old failure (a site hiccup) must not keep the badge yellow all day.
+  // Only a site that keeps failing between good runs is flagged.
+  if (p.day.failed_runs >= FLAKY_RUNS) return ['bg', tr('С ошибками'), tr('Упавших запусков за сутки: {0}', { '0': p.day.failed_runs })];
   if (!isComplexes(p) && p.week.runs >= 3 && p.week.found === 0) return ['bg', tr('Ничего не находит'), tr('За 7 дней не найдено ни одного объявления: возможно, сайт поменял разметку')];
   return ['dk', tr('Работает'), tr('Последний запуск {0}', { '0': ago(r.started_at) })];
 }

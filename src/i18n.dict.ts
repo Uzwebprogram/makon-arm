@@ -1084,6 +1084,7 @@ export const DICT: Record<string, [string, string]> = {
   "Внести": ["Kiritish", "Record"],
   "Успешно": ["Muvaffaqiyatli", "Succeeded"],
   "С ошибками": ["Xatolar bilan", "With errors"],
+  "Упавших запусков за сутки: {0}": ["Bir kunda yiqilgan ishga tushirishlar: {0}", "Failed runs in 24 h: {0}"],
   "Остановлен": ["To‘xtatilgan", "Stopped"],
   "Новое": ["Yangi", "New"],
   "Обновлено": ["Yangilangan", "Updated"],
