@@ -353,7 +353,7 @@ function AiSpend() {
   );
 }
 
-/** Azure voice of Makonchik: characters this month against the free allowance, what is paid, cache. */
+/** Azure voice of Kiki: characters this month against the free allowance, what is paid, cache. */
 function TtsCard({ t }: { t: NonNullable<AiUsage['tts']> }) {
   const used = t.free_chars ? Math.min(1, t.month_chars / t.free_chars) : 1;
   const state = !t.configured ? tr('не подключён: нет AZURE_SPEECH_KEY / AZURE_SPEECH_REGION') : t.failing ? tr('Azure отвечает ошибкой (ключ или регион), повтор через 10 минут') : null;

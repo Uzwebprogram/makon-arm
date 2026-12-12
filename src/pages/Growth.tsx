@@ -15,7 +15,60 @@ const PALETTE = ['#141414', '#C9BBA5', '#8A7A62', '#5B5B5B', '#E4D9C7'];
 type Link = { code: string; name: string; channel: string; cost_usd: string | null; note: string | null; active: boolean; created_at: string;
   signups: number; signups_period: number; active_7d: number; returned: number; realtors: number; paying: number };
 type Marketing = { days: number; links: Link[]; by_source: { source: string; signups: number; signups_period: number }[]; series: string[];
-  daily: Record<string, number | string>[]; referrals: { referred: number; referrers: number }; app_link: string | null };
+  daily: Record<string, number | string>[]; referrals: { referred: number; referrers: number }; app_link: string | null;
+  heard?: { answer: string; total: number; period: number }[]; heard_asked?: number };
+type Followups = { asked: number; answered: number; items: { answer: string; owner_kind: string; n: number }[] };
+// what people answer in the bot: «Where did you hear about Kalito?» and Kiki's question the day after a call
+const HEARD_NAME: Record<string, () => string> = {
+  tg_channel: () => tr('Telegram-канал или группа'), friend: () => tr('Друг или знакомый'), instagram: () => 'Instagram', tiktok: () => 'TikTok',
+  youtube: () => 'YouTube', google: () => 'Google', realtor: () => tr('Риелтор или хозяин'), other: () => tr('Другое'), skip: () => tr('Пропустили'),
+};
+const FOLLOWUP_NAME: Record<string, () => string> = {
+  owner: () => tr('Ответил сам хозяин'), fee: () => tr('Посредник, просил комиссию'), taken: () => tr('Уже сдана'), no_answer: () => tr('Не ответили'), not_yet: () => tr('Ещё не звонили'),
+};
+const KIND_NAME: Record<string, () => string> = { owner: () => tr('хозяин'), verified: () => tr('хозяин'), realtor: () => tr('риелтор'), unknown: () => tr('не определено') };
+
+function BotAnswers({ d }: { d: Marketing }) {
+  const fu = useLoad(() => api<Followups>('/v1/admin/stats/followups'), []);
+  const heard = d.heard ?? [];
+  const period = heard.filter(x => x.answer !== 'skip').reduce((s, x) => s + x.period, 0);
+  return (
+    <div className="g2">
+      <div className="card">
+        <CardHead title={tr('Откуда узнали о нас')} sub={tr('вопрос в боте: за {days} дн. / всего', { days: d.days })} />
+        {heard.length ? heard.map(x => (
+          <div key={x.answer} className="row between" style={{ padding: '7px 0', borderBottom: '1px solid var(--line, #eee)' }}>
+            <span className="sm sb6">{HEARD_NAME[x.answer]?.() ?? x.answer}</span>
+            <span className="sm"><b>{num(x.period)}</b> <span className="f3">/ {num(x.total)}{x.answer !== 'skip' && period ? ` · ${Math.round((x.period / period) * 100)}%` : ''}</span></span>
+          </div>
+        )) : <span className="muted sm">{tr('Пока никто не ответил.')}</span>}
+        {d.heard_asked ? <div className="xs f3" style={{ marginTop: 8 }}>{tr('Спросили за период: {n}', { n: num(d.heard_asked) })}</div> : null}
+      </div>
+      <div className="card">
+        <CardHead title={tr('Как прошёл звонок')} sub={tr('вопрос Кики на следующий день после открытого контакта, 30 дней')} />
+        <Loaded load={fu} rows={4}>{f => {
+          const by = new Map<string, { n: number; kinds: string[] }>();
+          for (const x of f.items) {
+            const v = by.get(x.answer) ?? { n: 0, kinds: [] };
+            v.n += x.n; v.kinds.push(`${KIND_NAME[x.owner_kind]?.() ?? x.owner_kind} ${num(x.n)}`);
+            by.set(x.answer, v);
+          }
+          return (
+            <>
+              {by.size ? [...by].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => (
+                <div key={k} className="row between" style={{ padding: '7px 0', borderBottom: '1px solid var(--line, #eee)' }}>
+                  <span className="sm sb6">{FOLLOWUP_NAME[k]?.() ?? k}<div className="xs f3">{tr('объявление отмечено как')}: {v.kinds.join(', ')}</div></span>
+                  <b className="sm">{num(v.n)}</b>
+                </div>
+              )) : <span className="muted sm">{tr('Пока нет ответов.')}</span>}
+              <div className="xs f3" style={{ marginTop: 8 }}>{tr('Спросили: {a}, ответили: {b}. «Посредник» у объявления хозяина и «Уже сдана» попадают в жалобы на модерацию.', { a: num(f.asked), b: num(f.answered) })}</div>
+            </>
+          );
+        }}</Loaded>
+      </div>
+    </div>
+  );
+}
 const CHANNELS: Record<string, string> = { telegram: 'Telegram', instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', offline: tr('Офлайн'), partner: tr('Партнёр'), ads: tr('Реклама'), other: tr('Другое') };
 
 export function Marketing() {
@@ -59,6 +112,7 @@ export function Marketing() {
                 )) : <span className="muted sm">{tr('Пока нет регистраций.')}</span>}
               </div>
             </div>
+            <BotAnswers d={d} />
             <div className="card p0">
               <div style={{ padding: '14px 18px' }}><CardHead title={tr('Ссылки с метками')} sub={tr('регистрации, удержание и стоимость по каждой ссылке')} /></div>
               <div className="th" style={{ gridTemplateColumns: '1.8fr 1fr .8fr .8fr .8fr .8fr .8fr .9fr 1.1fr' }}><span>{tr('Ссылка')}</span><span>{tr('Канал')}</span><span>{tr('Регистр.')}</span><span>{tr('За период')}</span><span>{tr('Активны 7д')}</span><span>{tr('Вернулись')}</span><span>{tr('Риелторы')}</span><span>CPA</span><span></span></div>
