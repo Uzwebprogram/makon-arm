@@ -185,7 +185,7 @@ export function Reports() {
   const get = async (r: (typeof REPORTS)[number]) => {
     setBusy(r.id);
     try {
-      await download(r.path + (r.periods ? '?days=' + period : ''), `makon-${r.id}.csv`);
+      await download(r.path + (r.periods ? '?days=' + period : ''), `kalito-${r.id}.csv`);
       toast(tr('Отчёт скачан'));
     } catch (e) {
       toast(e instanceof Error ? e.message : tr('Не удалось скачать отчёт'));

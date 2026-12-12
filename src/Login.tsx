@@ -34,8 +34,8 @@ export function Login({ onDone, notice }: { onDone: (s: Staff) => void; notice?:
       <div className="lg-brand">
         <span className="ring" />
         <div className="row" style={{ gap: 12 }}>
-          <span className="lg-mark">M</span>
-          <div><b style={{ fontSize: 18 }}>Makon</b><div style={{ fontSize: 13, color: '#B9B0A3' }}>{tr('Панель управления')}</div></div>
+          <img className="lg-mark" src="/brand/kalito-icon.png" alt="Kalito" />
+          <div><b style={{ fontSize: 18 }}>Kalito</b><div style={{ fontSize: 13, color: '#B9B0A3' }}>{tr('Панель управления')}</div></div>
         </div>
         <div className="col" style={{ gap: 18, maxWidth: 520 }}>
           <h2>{tr('Все квартиры Ташкента в одном месте — и под контролем')}</h2>
@@ -46,12 +46,12 @@ export function Login({ onDone, notice }: { onDone: (s: Staff) => void; notice?:
             ))}
           </div>
         </div>
-        <div style={{ fontSize: 12, color: '#8A8378' }}>{tr('© 2026 Makon · рабочее название')}</div>
+        <div style={{ fontSize: 12, color: '#8A8378' }}>{'© 2026 Kalito'}</div>
       </div>
       <div className="lg-side">
         <form className="col lg-form" onSubmit={submit} noValidate>
           <div className="row" style={{ justifyContent: 'flex-end' }}><LangSelect /></div>
-          <div className="lg-mob row" style={{ gap: 12 }}><span className="lg-mark dk">M</span><b style={{ fontSize: 18 }}>Makon</b></div>
+          <div className="lg-mob row" style={{ gap: 12 }}><img className="lg-mark dk" src="/brand/kalito-icon.png" alt="Kalito" /><b style={{ fontSize: 18 }}>Kalito</b></div>
           <div>
             <h1>{tr('Вход для сотрудников')}</h1>
             <p className="muted" style={{ marginTop: 6 }}>{tr('Используйте рабочую учётную запись')}</p>
@@ -59,7 +59,7 @@ export function Login({ onDone, notice }: { onDone: (s: Staff) => void; notice?:
           {error && <div className="alert" role="alert"><Icon n="alert" s={18} /><span>{error}</span></div>}
           <label className="fl">Email
             <span className={`inp ${bad}`}><Icon n="mail" s={15} />
-              <input className="lg-in" autoComplete="username" autoFocus placeholder="name@makon.uz" value={username} onChange={e => setUsername(e.target.value)} disabled={busy} />
+              <input className="lg-in" autoComplete="username" autoFocus placeholder="name@kalito.uz" value={username} onChange={e => setUsername(e.target.value)} disabled={busy} />
             </span>
           </label>
           <label className="fl">{tr('Пароль')}

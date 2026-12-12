@@ -14,7 +14,7 @@ const COLS = '1.6fr 1.1fr 1fr .8fr .9fr .9fr 70px 90px';
 const phoneView = (p: string) => p.replace(/^(\+998)(\d{2})(\d{3})(\d{2})(\d{2})$/, '$1 $2 $3 $4 $5');
 
 /**
- * Наши риелторы: the real people at Makon who answer for listings that other realtors posted.
+ * Наши риелторы: the real people at Kalito who answer for listings that other realtors posted.
  * Such a listing is handed to the least loaded active realtor here, and the client sees that realtor's contact.
  */
 export function Agents() {
@@ -49,7 +49,7 @@ export function Agents() {
                 <Kpi icon="alert" label={tr('Без риелтора')} value={num(d.unassigned)} note={d.unassigned ? tr('нажмите «Распределить»') : tr('всё распределено')} />
               </div>
               {d.items.length === 0 ? (
-                <div className="card"><Empty icon="users" title={tr('Риелторов пока нет')} text={tr('Добавьте сотрудников Makon, которые будут отвечать клиентам по объявлениям риелторов. Пока список пуст, клиент видит контакт из самого объявления.')} /></div>
+                <div className="card"><Empty icon="users" title={tr('Риелторов пока нет')} text={tr('Добавьте сотрудников Kalito, которые будут отвечать клиентам по объявлениям риелторов. Пока список пуст, клиент видит контакт из самого объявления.')} /></div>
               ) : (
                 <div className="card p0 tbl">
                   <div className="th" style={{ gridTemplateColumns: COLS }}><span>{tr('Риелтор')}</span><span>{tr('Телефон')}</span><span>Telegram</span><span>{tr('Объявлений')}</span><span>{tr('Контактов')}</span><span>{tr('За 7 дней')}</span><span>{tr('Активен')}</span><span /></div>
