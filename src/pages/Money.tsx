@@ -265,7 +265,7 @@ export function Payments() {
     <>
       <PageHead title={tr('Платежи')} sub={tr('Оплаты, принятые вручную (наличные, перевод, карта), и подписки, оформленные на них')}>
         <Seg value={tab} onChange={setTab} options={[['payments', tr('Платежи')], ['subs', tr('Подписки')]]} />
-        <button className="btn" onClick={() => download('/v1/admin/export/payments.csv', 'makon-payments.csv').catch(e => toast(e.message))}><Icon n="download" s={15} />CSV</button>
+        <button className="btn" onClick={() => download('/v1/admin/export/payments.csv', 'kalito-payments.csv').catch(e => toast(e.message))}><Icon n="download" s={15} />CSV</button>
         <button className="btn bp" onClick={() => setAdding(tab === 'payments' ? 'payment' : 'sub')}><Icon n="plus" s={15} />{tab === 'payments' ? tr('Внести платёж') : tr('Оформить подписку')}</button>
       </PageHead>
       <div className="card p0">

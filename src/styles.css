@@ -1,4 +1,4 @@
-/* Makon admin panel. Visual language taken from the approved admin prototype:
+/* Kalito admin panel. Visual language taken from the approved admin prototype:
    warm beige, white and black only. */
 :root{--r:12px;--ink:#141414;--on-ink:#fff;--ink-h:#2B2824;
   --bg:#F4EFE6;--card:#FFFFFF;--fg:#141414;--fg2:#5E574E;--fg3:#8A8378;--line:#ECE4D6;--line2:#DACDB9;--hov:#FAF7F1;--b1:#F6F1E8;--b2:#EFE7DA;--b3:#E3D7C4;--b4:#D9CBB5;--tan:#B9AE9C;
@@ -368,3 +368,6 @@ select.inp:disabled{opacity:.7}
 }
 .sw:disabled{opacity:.45;cursor:not-allowed}
 .lang-sel{width:auto;flex:none;padding-left:10px;font-weight:600}
+
+/* Kalito logo: the approved app icon image (black tile, white K, beige chevron) in place of the old letter tiles. */
+img.lg,img.lg-mark{display:block;background:none!important;padding:0;object-fit:contain;border-radius:22%;box-shadow:0 0 0 1px rgba(255,255,255,.12)}

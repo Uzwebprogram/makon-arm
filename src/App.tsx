@@ -106,7 +106,7 @@ function Shell({ me }: { me: Staff }) {
   const allowed = !section || canSee(me.roles, section);
 
   useEffect(() => {
-    document.title = (nav ? nav.title + ' · ' : '') + tr('Makon · Админ-панель');
+    document.title = (nav ? nav.title + ' · ' : '') + tr('Kalito · Админ-панель');
     document.querySelector('.ct')?.scrollTo(0, 0);
   }, [path, nav]);
 
@@ -129,8 +129,8 @@ function Shell({ me }: { me: Staff }) {
         {/* On phones the side menu is a drawer behind the menu button, whatever the menu position. */}
         <aside className={'sb' + (ui.menu === 'top' ? ' sb-mobile' : '')} id="side-menu" aria-label={tr('Меню')}>
           <div className="sb-logo">
-            <span className="lg">M</span>
-            <div className="grow"><b>Makon</b><small>{tr('Админ-панель')}</small></div>
+            <img className="lg" src="/brand/kalito-icon.png" alt="Kalito" />
+            <div className="grow"><b>Kalito</b><small>{tr('Админ-панель')}</small></div>
             <button className="ic sm sb-x" onClick={() => setMenuOpen(false)} aria-label={tr('Закрыть меню')}><Icon n="x" s={16} /></button>
           </div>
           <nav className="sb-nav" onClick={e => (e.target as HTMLElement).closest("a") && setMenuOpen(false)}>
@@ -152,7 +152,7 @@ function Shell({ me }: { me: Staff }) {
           <div className="tb">
             <button className="ic tb-menu" onClick={() => setMenuOpen(true)} aria-label={tr('Открыть меню')} aria-controls="side-menu" aria-expanded={menuOpen}><Icon n="menu" s={18} /></button>
             <div className="crumb">
-              <Link to="/">Makon</Link>
+              <Link to="/">Kalito</Link>
               {nav && <><Icon n="right" s={12} />{page?.crumb ? <Link to={pathOf(nav.id)}>{nav.title}</Link> : <b>{nav.title}</b>}</>}
               {page?.crumb && <><Icon n="right" s={12} /><b>{page.crumb}</b></>}
             </div>
@@ -187,7 +187,7 @@ function TopNav({ groups, section, me }: { groups: [string, NavItem[]][]; sectio
   useEffect(() => setOpen(null), [path]);
   return (
     <header className="tn">
-      <Link to="/" className="sb-logo"><span className="lg">M</span><div><b>Makon</b><small>{tr('Админ-панель')}</small></div></Link>
+      <Link to="/" className="sb-logo"><img className="lg" src="/brand/kalito-icon.png" alt="Kalito" /><div><b>Kalito</b><small>{tr('Админ-панель')}</small></div></Link>
       <nav className="tn-nav" onMouseLeave={() => setOpen(null)}>
         {groups.map(([group, items]) => {
           const active = items.some(i => i.id === section);

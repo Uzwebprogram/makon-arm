@@ -36,7 +36,7 @@ export function Complexes() {
     <>
       <PageHead title={tr('Новостройки и ЖК')} sub={tr('Справочник жилых комплексов и застройщиков. Объявления привязываются по названию ЖК в тексте поста')}>
         <button className="btn" disabled={busy} onClick={() => void relink()}><Icon n="link" s={15} />{tr('Привязать объявления')}</button>
-        <button className="btn" onClick={() => download('/v1/admin/export/complexes.csv', 'makon-complexes.csv').catch(e => toast(e.message))}><Icon n="download" s={15} />CSV</button>
+        <button className="btn" onClick={() => download('/v1/admin/export/complexes.csv', 'kalito-complexes.csv').catch(e => toast(e.message))}><Icon n="download" s={15} />CSV</button>
         <button className="btn" onClick={() => setImporting(true)}><Icon n="upload" s={15} />{tr('Импорт')}</button>
         <button className="btn bp" onClick={() => setEdit('new')}><Icon n="plus" s={15} />{tr('Добавить ЖК')}</button>
       </PageHead>

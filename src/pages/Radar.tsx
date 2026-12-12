@@ -13,7 +13,7 @@ type Req = {
 };
 const STATUS: Record<string, ['dk' | 'bg' | 'mu', string]> = { active: ['dk', tr('Активна')], paused: ['bg', tr('Пауза')], closed: ['mu', tr('Закрыта')] };
 const HOUSEHOLD: Record<string, string> = { family: tr('Семья'), single: tr('Один'), couple: tr('Пара'), students: tr('Студенты') };
-const FROM: Record<string, string> = { owner: tr('Хозяин'), realtor_paid: tr('Риелтор (платный)'), realtor_free: tr('Риелтор'), makon: tr('Подбор Makon') };
+const FROM: Record<string, string> = { owner: tr('Хозяин'), realtor_paid: tr('Риелтор (платный)'), realtor_free: tr('Риелтор'), makon: tr('Подбор Kalito') };
 const OFFER: Record<string, string> = { new: tr('Новое'), seen: tr('Просмотрено'), open: tr('Контакт открыт'), declined: tr('Отклонено') };
 
 function useDistrictName() {
@@ -163,7 +163,7 @@ export function Radar() {
               <div className="g4">
                 <Kpi dark icon="target" label={tr('Активные заявки')} value={num(s.active_requests)} note={tr('подписчиков: {0}', { '0': num(s.subscribers) })} />
                 <Kpi icon="radar" label={tr('Совпадений за сутки')} value={num(s.matches_24h)} />
-                <Kpi icon="send" label={tr('Подбор Makon за сутки')} value={num(src?.makon.total_24h ?? 0)} note={s.auto ? tr('робот · следующий подбор в {0}', { '0': new Date(s.auto.next_run_at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }) : tr('робот')} />
+                <Kpi icon="send" label={tr('Подбор Kalito за сутки')} value={num(src?.makon.total_24h ?? 0)} note={s.auto ? tr('робот · следующий подбор в {0}', { '0': new Date(s.auto.next_run_at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }) : tr('робот')} />
                 <Kpi icon="user" label={tr('От риелторов и хозяев за сутки')} value={num(src?.people.total_24h ?? 0)} note={tr('контактов открыто за 7 дней: {0}', { '0': num(s.contacts_opened_7d) })} />
               </div>
               <div className="g2">
@@ -227,7 +227,7 @@ function RecentOffers() {
       <div className="row" style={{ padding: '14px 16px' }}>
         <CardHead title={tr('Последние предложения')} sub={source === 'makon' ? tr('Робот сам отправил клиентам по их Радару') : tr('Отправили риелторы, агенты и хозяева')} />
         <span className="grow" />
-        <Seg value={source} onChange={v => { setSource(v); setCursor(null); }} options={[['makon', tr('Робот (Подбор Makon)')], ['people', tr('Риелторы и хозяева')]]} />
+        <Seg value={source} onChange={v => { setSource(v); setCursor(null); }} options={[['makon', tr('Робот (Подбор Kalito)')], ['people', tr('Риелторы и хозяева')]]} />
       </div>
       <Loaded load={load}>
         {data => data.items.length === 0 ? <Empty icon="send" title={tr('Пока нет предложений')} text={source === 'makon' ? tr('Робот подбирает раз в час (днём), для «Утром и вечером» — в 09:00 и 19:00.') : tr('Риелторы и хозяева ещё ничего не отправили.')} /> : (
